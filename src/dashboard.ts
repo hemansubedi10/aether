@@ -119,6 +119,14 @@ select option{background:#17122b;color:var(--ink)}
 .badge.warn{color:var(--warn);border-color:rgba(255,180,84,.45)}
 .badge.mock{color:#fff;background:var(--grad);border:0}
 .badge.local{color:var(--info);border-color:rgba(122,184,255,.45)}
+.badge.free{color:var(--ok);border-color:rgba(61,220,151,.6);background:rgba(61,220,151,.08)}
+.badge.strategy{color:#d8b4fe;border-color:rgba(216,180,254,.45)}
+.bar{height:8px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden;margin:6px 0}
+.bar>i{display:block;height:100%;background:var(--grad);border-radius:999px}
+.chain{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0}
+.chain .node{border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--glass);font-size:.85rem}
+.chain .node.skip{opacity:.45}
+.chain .arrow{color:var(--dim)}
 /* Provider cards */
 .providers{grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}
 .provider{display:flex;flex-direction:column}
@@ -198,6 +206,7 @@ tbody tr:hover{background:rgba(255,255,255,.03)}
     <nav class="nav" id="nav" aria-label="Dashboard sections">
       <button type="button" data-view="overview"><span class="nav-ic" aria-hidden="true">◈</span>Overview</button>
       <button type="button" data-view="providers"><span class="nav-ic" aria-hidden="true">⬢</span>Providers<span class="count" id="nav-provider-count"></span></button>
+      <button type="button" data-view="freetiers"><span class="nav-ic" aria-hidden="true">✦</span>Free Tiers<span class="count" id="nav-free-count"></span></button>
       <button type="button" data-view="models"><span class="nav-ic" aria-hidden="true">☰</span>Models<span class="count" id="nav-model-count"></span></button>
       <button type="button" data-view="combos"><span class="nav-ic" aria-hidden="true">⛓</span>Combos</button>
       <button type="button" data-view="usage"><span class="nav-ic" aria-hidden="true">◔</span>Usage</button>
@@ -244,6 +253,16 @@ tbody tr:hover{background:rgba(255,255,255,.03)}
         <div id="providers-body"><div class="loading"><div class="spinner"></div>Loading providers…</div></div>
       </section>
 
+      <section class="view" id="view-freetiers">
+        <div class="hero">
+          <h3>Free Tiers</h3>
+          <p>Providers with free access in the Aether catalog, what you have connected, and the usage
+          recorded on this machine. Providers do not report remaining quota to Aether, so remaining
+          quota is shown as <strong>unknown</strong> — never invented.</p>
+        </div>
+        <div id="freetiers-body"><div class="loading"><div class="spinner"></div>Loading free tiers…</div></div>
+      </section>
+
       <section class="view" id="view-models">
         <div class="hero">
           <h3>Models</h3>
@@ -272,6 +291,17 @@ tbody tr:hover{background:rgba(255,255,255,.03)}
           <input type="text" id="combo-name" placeholder="e.g. fast-cloud" maxlength="64">
           <label class="field" for="combo-desc">Description (optional)</label>
           <input type="text" id="combo-desc" placeholder="What is this combo for?" maxlength="200">
+          <label class="field" for="combo-strategy">Routing strategy</label>
+          <select id="combo-strategy">
+            <option value="priority">Priority — catalog order, failover down the list</option>
+            <option value="round-robin">Round-robin — rotate the starting provider each request</option>
+            <option value="free-first">Free-first — local/free providers before paid</option>
+            <option value="cheapest">Cheapest — lowest recorded cost first</option>
+            <option value="fastest">Fastest — lowest measured latency first</option>
+            <option value="least-used">Least-used — fewest recorded requests first (quota spreading)</option>
+            <option value="last-known-good">Last-known-good — last provider that worked goes first</option>
+            <option value="random">Random — shuffle order each request</option>
+          </select>
           <label class="field">Providers</label>
           <div class="check-grid" id="combo-providers"></div>
           <label class="field" for="combo-models">Models (optional, comma separated)</label>
@@ -358,12 +388,13 @@ tbody tr:hover{background:rgba(255,255,255,.03)}
 var $ = function (id) { return document.getElementById(id); };
 var state = {
   view: "overview", query: "", status: null, models: null, combos: null,
-  usage: null, activity: null, settings: null,
+  usage: null, activity: null, settings: null, freeTiers: null, toolConfigs: null,
   providerFilter: "all", modelProvider: "all", activityType: "all"
 };
 var VIEW_META = {
   overview: ["Overview", "Gateway health at a glance", "Search providers…"],
   providers: ["Providers", "Connect, test and disconnect providers", "Search providers…"],
+  freetiers: ["Free Tiers", "Free-access providers, connections and recorded usage", "Search free providers…"],
   models: ["Models", "Catalog and live models per provider", "Search models…"],
   combos: ["Combos", "Named routing sets", "Search combos…"],
   usage: ["Usage", "Recorded requests, tokens and estimated cost", "Search usage…"],
@@ -518,6 +549,7 @@ $("search").addEventListener("input", function () {
 function renderCurrent() {
   if (state.view === "overview") renderOverview();
   else if (state.view === "providers") renderProviders();
+  else if (state.view === "freetiers") renderFreeTiers();
   else if (state.view === "models") renderModels();
   else if (state.view === "combos") renderCombos();
   else if (state.view === "usage") renderUsage();
@@ -525,6 +557,7 @@ function renderCurrent() {
   else if (state.view === "settings") renderSettings();
 }
 function ensureLoaded(view) {
+  if (view === "freetiers" && !state.freeTiers) loadFreeTiers();
   if (view === "models" && !state.models) loadModels(false);
   if (view === "combos" && !state.combos) loadCombos();
   if (view === "usage" && !state.usage) loadUsage();
@@ -536,6 +569,7 @@ $("refresh-all").addEventListener("click", function () {
   var btn = this;
   btn.disabled = true; btn.textContent = "Refreshing…";
   loadStatus(true).then(function () {
+    if (state.view === "freetiers") return loadFreeTiers();
     if (state.view === "models") return loadModels(false);
     if (state.view === "combos") return loadCombos();
     if (state.view === "usage") return loadUsage();
@@ -577,6 +611,7 @@ function renderTopbar() {
   $("brand-sub").textContent = "Local provider manager" + (s.version ? " · v" + s.version : "");
   $("nav-provider-count").textContent = sum.keyConfigured + "/" + sum.catalogProviders + " keyed";
   $("nav-model-count").textContent = String(sum.routableModels);
+  if (s.freeTiers) $("nav-free-count").textContent = s.freeTiers.connectedFree + "/" + s.freeTiers.freeProviders + " connected";
 }
 function statCard(label, value, note) {
   return '<div class="card stat"><div class="label">' + esc(label) + '</div><div class="value">' +
@@ -658,6 +693,27 @@ function renderOverview() {
   }
   html += '<div class="btn-row"><button class="btn" type="button" data-goto="providers">Manage providers</button>' +
     '<button class="btn" type="button" data-goto="activity">Recent activity</button></div></div></div>';
+  if (s.routing && s.routing.order && s.routing.order.length) {
+    var r = s.routing;
+    html += '<div class="card" style="margin-top:16px"><h4>Live routing order</h4>' +
+      '<p class="hint">Strategy <span class="badge strategy">' + esc(r.strategy) + "</span>" +
+      (r.activeCombo ? " · combo <strong>" + esc(r.activeCombo) + "</strong>" : " · full catalog") +
+      " — requests try providers left to right; greyed nodes are skipped (unhealthy, circuit open, or model locked).</p>" +
+      '<div class="chain">' + r.order.map(function (n, i) {
+        return (i ? '<span class="arrow">→</span>' : "") +
+          '<span class="node' + (n.usable ? "" : " skip") + '" title="' + esc(n.reason || "") + '">' +
+          "<strong>" + esc(n.provider) + "</strong>" +
+          (n.freeAccess ? ' <span class="dim small">' + esc(n.freeAccess) + "</span>" : "") +
+          (n.latencyMs != null ? ' <span class="dim small">' + n.latencyMs + "ms</span>" : "") +
+          (n.usable ? "" : ' <span class="dim small">(' + esc(n.reason || "skipped") + ")</span>") +
+          "</span>";
+      }).join("") + "</div>" +
+      '<p class="hint">Virtual models: ' +
+      ["auto", "auto/fast", "auto/cheap", "auto/free", "auto/local", "auto/balanced"].map(function (m) {
+        return '<button class="btn sm ghost" type="button" data-copy="' + m + '">' + m + "</button>";
+      }).join(" ") +
+      " — or any combo as <code>combo:&lt;name&gt;</code>. Click to copy.</p></div>";
+  }
   $("overview-body").innerHTML = html;
 }
 
@@ -757,7 +813,8 @@ function renderProviders() {
       '<div class="meta">' + esc(p.name) + " · priority " + p.priority +
       (p.baseURL ? " · " + esc(p.baseURL.replace(/^https?:\\/\\//, "")) : " · no base URL") + "</div></div></div>" +
       '<div class="btn-row" style="margin-top:11px">' + typeBadge(p) + keyBadge(p) +
-      (p.routable ? '<span class="badge ok">Routable</span>' : '<span class="badge">Not routable</span>') + "</div>" +
+      (p.routable ? '<span class="badge ok">Routable</span>' : '<span class="badge">Not routable</span>') + freeBadge(p) + "</div>" +
+      usageLine(p.usage) +
       '<div class="status-line"><span class="dot ' + st.dot + '"></span>' + esc(st.label) + "</div>" +
       '<p class="status-detail">' + esc(st.detail) + "</p>" +
       (p.notes && p.kind !== "embedding" ? '<p class="status-detail dim">' + esc(p.notes) + "</p>" : "") + localHint +
@@ -792,6 +849,7 @@ document.addEventListener("click", function (e) {
   if (retryBtn) {
     var v = retryBtn.getAttribute("data-retry");
     if (v === "overview" || v === "providers") loadStatus(true).catch(function () {});
+    else if (v === "freetiers") loadFreeTiers();
     else if (v === "models") loadModels(false);
     else if (v === "combos") loadCombos();
     else if (v === "usage") loadUsage();
@@ -858,6 +916,81 @@ document.addEventListener("keydown", function (e) {
     if (btn) btn.click();
   }
 });
+
+function freeBadge(p) {
+  if (!p.freeAccess || p.freeAccess === "unknown") return "";
+  var cls = (p.freeAccess === "free" || p.freeAccess === "local") ? "badge free" : "badge";
+  return '<span class="' + cls + '">' + esc(p.freeAccessLabel || p.freeAccess) + "</span>";
+}
+function usageLine(u) {
+  if (!u || !u.requests) return '<p class="status-detail dim">Recorded usage: none yet on this machine.</p>';
+  return '<p class="status-detail">Recorded usage: ' + fmtNum(u.requests) + " request(s) · " +
+    fmtNum(u.inputTokens) + " in / " + fmtNum(u.outputTokens) + " out tok · est. " + fmtCost(u.costUsd) +
+    (u.lastUsedAt ? " · last " + fmtDateTime(u.lastUsedAt) : "") + "</p>";
+}
+
+/* Free Tiers */
+function loadFreeTiers() {
+  return api("/api/free-tiers").then(function (data) {
+    state.freeTiers = data;
+    renderFreeTiers();
+    return data;
+  }).catch(function (err) {
+    $("freetiers-body").innerHTML = errorBox(err.message, "freetiers");
+  });
+}
+function renderFreeTiers() {
+  var data = state.freeTiers;
+  if (!data) return;
+  var sum = data.summary;
+  var html = '<div class="grid stats">' +
+    statCard("Free-access providers", String(sum.catalogFree), "Local + free tier + free credits in the catalog") +
+    statCard("Connected", sum.connected + " / " + sum.catalogFree, "Key stored/in environment, or local (no key)") +
+    statCard("Healthy now", String(sum.healthy), "Live probe passed at last check") +
+    statCard("Remaining quota", "Unknown", "Providers do not report it to Aether — shown honestly, never invented") +
+    "</div>";
+  var list = data.providers.filter(function (p) {
+    return matchesQuery(p.name + " " + p.displayName + " " + (p.freeAccessLabel || ""));
+  });
+  if (!list.length) {
+    html += '<div class="empty"><strong>No free providers match your search.</strong></div>';
+  } else {
+    html += '<div class="grid providers">' + list.map(function (p) {
+      var st = providerStatus(p);
+      var connected = p.keyConfigured || !p.requiresKey;
+      return '<article class="card provider">' +
+        '<div class="provider-head"><div class="avatar" aria-hidden="true">' +
+        esc((p.displayName || p.name).charAt(0).toUpperCase()) + "</div>" +
+        '<div class="grow" style="flex:1;min-width:0"><h4>' + esc(p.displayName) + "</h4>" +
+        '<div class="meta">' + esc(p.name) + " · " + p.modelCount + " catalog model(s)</div></div></div>" +
+        '<div class="btn-row" style="margin-top:11px">' + freeBadge(p) + keyBadge(p) +
+        (connected ? '<span class="badge ok">Connected</span>' : '<span class="badge">Not connected</span>') +
+        (p.routable ? '<span class="badge ok">Routable</span>' : "") + "</div>" +
+        '<div class="status-line"><span class="dot ' + st.dot + '"></span>' + esc(st.label) + "</div>" +
+        usageLine(p.usage) +
+        '<p class="status-detail dim">Remaining quota: unknown (provider does not report it here). ' +
+        "Free limits change — check the provider page.</p>" +
+        '<div class="spacer"></div><div class="btn-row">' +
+        (p.signupUrl ? '<a class="btn primary sm" href="' + esc(p.signupUrl) + '" target="_blank" rel="noopener noreferrer">Get free key ↗</a>' : "") +
+        '<button class="btn sm" type="button" data-goto="providers">Connect / manage</button>' +
+        '<button class="btn sm" type="button" data-action="test" data-name="' + esc(p.name) + '">Test</button>' +
+        "</div></article>";
+    }).join("") + "</div>";
+  }
+if (data.byProvider && data.byProvider.length) {
+    var maxReq = Math.max.apply(null, data.byProvider.map(function (r) { return r.requests; }).concat([1]));
+    html += '<div class="card" style="margin-top:16px"><h4>Usage by provider (recorded)</h4>' +
+      '<p class="hint">Real recorded requests only. Remaining quota per provider is unknown — providers do not report it to Aether.</p>' +
+      data.byProvider.map(function (r) {
+        return '<div style="margin-bottom:12px"><strong>' + esc(r.provider) + "</strong> " +
+          '<span class="mut small">' + fmtNum(r.requests) + " req · " + fmtNum(r.inputTokens) + " in / " +
+          fmtNum(r.outputTokens) + " out tok · est. " + fmtCost(r.cost) + "</span>" +
+          '<div class="bar"><i style="width:' + Math.max(2, Math.round(r.requests / maxReq * 100)) + '%"></i></div></div>';
+      }).join("") + "</div>";
+  }
+  html += '<p class="mut small" style="margin-top:14px">' + esc(data.note) + "</p>";
+  $("freetiers-body").innerHTML = html;
+}
 
 /* Models */
 function loadModels(live) {
@@ -958,6 +1091,8 @@ function renderCombos() {
         '<div class="meta mut small">' + esc(c.description || "No description") + "</div></div>" +
         (isActive ? '<span class="badge ok">Active</span>' : "") +
         (c.default ? '<span class="badge">Built-in</span>' : "") + "</div>" +
+        '<div class="btn-row" style="margin-top:9px"><span class="badge strategy">' + esc(c.strategy || "priority") + "</span>" +
+        '<button class="btn sm ghost" type="button" data-copy="combo:' + esc(c.name) + '">Copy model id combo:' + esc(c.name) + "</button></div>" +
         '<p class="status-detail" style="margin-top:11px"><strong>Providers (' + c.providers.length + "):</strong> " +
         esc(c.providers.join(", ") || "none") + "</p>" +
         '<p class="status-detail"><strong>Models:</strong> ' + esc((c.models || []).join(", ") || "none") + "</p>" +
@@ -1031,7 +1166,7 @@ $("combo-create").addEventListener("click", function () {
   if (!name) { toast("Give the combo a name.", "err"); $("combo-name").focus(); return; }
   if (!providers.length) { toast("Pick at least one provider.", "err"); return; }
   setBusy(btn, true, "Creating…");
-  api("/api/combos", { method: "POST", body: { name: name, description: description || undefined, providers: providers, models: models.length ? models : undefined } })
+  api("/api/combos", { method: "POST", body: { name: name, description: description || undefined, providers: providers, models: models.length ? models : undefined, strategy: $("combo-strategy").value } })
     .then(function (data) {
       toast(data.message, "ok");
       $("combo-name").value = ""; $("combo-desc").value = ""; $("combo-models").value = "";
@@ -1109,7 +1244,9 @@ function renderGateway() {
     ["GET / POST / DELETE", "/api/combos", "List, create and delete combos; POST /api/combos/:name/select applies one"],
     ["POST", "/api/routing/reset", "Restore full catalog routing (undo combo selection)"],
     ["GET", "/api/usage", "Recorded requests, tokens and estimated cost"],
-    ["GET", "/api/activity", "In-memory gateway event log"]
+    ["GET", "/api/activity", "In-memory gateway event log"],
+    ["GET", "/api/free-tiers", "Free-access providers + recorded usage (quota unknown)"],
+    ["GET", "/api/tool-configs", "Copy-ready configs for Claude Code, Codex, Cursor, Cline, Continue, OpenCode, Aider"]
   ].filter(function (row) { return matchesQuery(row.join(" ")); });
   var openAiCurl = "curl " + origin + "/v1/chat/completions \\\\\\n" +
     '  -H "Content-Type: application/json" \\\\\\n' +
@@ -1141,15 +1278,44 @@ function renderGateway() {
     '<p class="hint">For each request it tries providers in catalog priority order, skips any whose circuit breaker ' +
     "is open after repeated failures, and fails over to the next provider on error. A provider whose key is saved " +
     "but whose health probe fails is shown as unhealthy here and may still be tried, then failed over.</p>" +
-    '<p class="hint">The <code>model</code> field is accepted for compatibility; routing is provider-priority based, ' +
-    "so use <code>auto</code> unless your tool requires a model name.</p>" +
+    '<p class="hint">The <code>model</code> field is honored: <code>auto</code>, <code>auto/fast</code>, ' +
+    "<code>auto/cheap</code>, <code>auto/free</code>, <code>auto/local</code>, <code>auto/balanced</code>, " +
+    "any <code>combo:&lt;name&gt;</code> (runs that combo + strategy), or a real model id (routed to a provider that serves it).</p>" +
+    '<p class="hint">Token compression: header <code>x-aether-compression: off|lite|standard|aggressive</code>. ' +
+    "Opt-in response cache: header <code>x-aether-cache: 1</code> (60s, identical non-stream requests).</p>" +
     endpointRow("OpenAI base URL", origin + "/v1", "") +
     endpointRow("Anthropic base URL", origin, "") +
     endpointRow("Health check", origin + "/health", "") +
     "</div></div>" +
     codeBlock("OpenAI-compatible example", openAiCurl) +
     codeBlock("Anthropic-compatible example", anthropicCurl) +
-    codeBlock("Tool environment variables", envSnippet);
+    codeBlock("Tool environment variables", envSnippet) +
+    '<div id="tool-configs"><div class="loading"><div class="spinner"></div>Loading tool configs…</div></div>';
+  loadToolConfigs();
+}
+function loadToolConfigs() {
+  var box = $("tool-configs");
+  if (!box) return;
+  var render = function (data) {
+    if (!$("tool-configs")) return;
+    $("tool-configs").innerHTML = '<div class="card" style="margin-top:16px"><h4>Connect your coding tool</h4>' +
+      '<p class="hint">Copy-ready config per tool (same as <code>aether configure &lt;tool&gt;</code> in the CLI; ' +
+      "add <code>--write</code> there to merge it into the tool config file with a backup).</p></div>" +
+      data.tools.map(function (t) {
+        return '<div class="card" style="margin-top:16px"><h4>' + esc(t.label) +
+          (t.file ? ' <span class="dim small">' + esc(t.file) + "</span>" : "") + "</h4>" +
+          "<pre>" + esc(t.content) + "</pre>" +
+          '<p class="hint">' + esc(t.instructions) + "</p>" +
+          '<button class="btn sm" type="button" data-copy="' + esc(t.content) + '">Copy config</button></div>';
+      }).join("");
+  };
+  if (state.toolConfigs) { render(state.toolConfigs); return; }
+  api("/api/tool-configs").then(function (data) {
+    state.toolConfigs = data;
+    render(data);
+  }).catch(function (err) {
+    if ($("tool-configs")) $("tool-configs").innerHTML = errorBox(err.message, "gateway");
+  });
 }
 $("test-send").addEventListener("click", function () {
   var btn = this;
