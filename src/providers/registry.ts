@@ -1,7 +1,7 @@
 export interface FreeProvider {
   name: string;
   baseURL: string;
-  type: "ollama" | "openrouter" | "openai-compatible";
+  type: "ollama" | "openrouter" | "openai-compatible" | "mock";
   models: string[];
   priority: number;
   enabled: boolean;
@@ -14,11 +14,11 @@ export const PROVIDER_REGISTRY: FreeProvider[] = [
     name: "ollama-local",
     baseURL: "http://localhost:11434",
     type: "ollama",
-    models: ["goekdenizguelmez/JOSIEFIED-Qwen3:8b", "hf.co/OBLITERATUS/Qwen3.8-27B-OBLITERATED:Q4_K_M", "llama3.1:8b", "qwen2.5:7b", "mistral:7b", "phi3:medium"],
+    models: ["qwen2.5-coder:7b", "llama3.1:8b", "qwen2.5:7b", "mistral:7b"],
     priority: 1,
     enabled: true,
     maxRetries: 2,
-    timeoutMs: 120000,
+    timeoutMs: 45000,
   },
   {
     name: "openrouter-free",
@@ -34,7 +34,7 @@ export const PROVIDER_REGISTRY: FreeProvider[] = [
     priority: 2,
     enabled: true,
     maxRetries: 3,
-    timeoutMs: 120000,
+    timeoutMs: 45000,
   },
   {
     name: "openai-compatible",
@@ -44,7 +44,7 @@ export const PROVIDER_REGISTRY: FreeProvider[] = [
     priority: 99,
     enabled: false,
     maxRetries: 3,
-    timeoutMs: 120000,
+    timeoutMs: 45000,
   },
   {
     name: "groq",
@@ -54,7 +54,7 @@ export const PROVIDER_REGISTRY: FreeProvider[] = [
     priority: 3,
     enabled: true,
     maxRetries: 3,
-    timeoutMs: 120000,
+    timeoutMs: 45000,
   },
   {
     name: "mistral",
@@ -64,7 +64,7 @@ export const PROVIDER_REGISTRY: FreeProvider[] = [
     priority: 4,
     enabled: true,
     maxRetries: 3,
-    timeoutMs: 120000,
+    timeoutMs: 45000,
   },
   {
     name: "cohere",
@@ -74,7 +74,7 @@ export const PROVIDER_REGISTRY: FreeProvider[] = [
     priority: 5,
     enabled: true,
     maxRetries: 3,
-    timeoutMs: 120000,
+    timeoutMs: 45000,
   },
   {
     name: "huggingface",
@@ -84,7 +84,7 @@ export const PROVIDER_REGISTRY: FreeProvider[] = [
     priority: 6,
     enabled: true,
     maxRetries: 3,
-    timeoutMs: 120000,
+    timeoutMs: 45000,
   },
   {
     name: "fireworks",
@@ -94,7 +94,7 @@ export const PROVIDER_REGISTRY: FreeProvider[] = [
     priority: 7,
     enabled: true,
     maxRetries: 3,
-    timeoutMs: 120000,
+    timeoutMs: 45000,
   },
   {
     name: "together",
@@ -104,7 +104,7 @@ export const PROVIDER_REGISTRY: FreeProvider[] = [
     priority: 8,
     enabled: true,
     maxRetries: 3,
-    timeoutMs: 120000,
+    timeoutMs: 45000,
   },
   {
     name: "deepseek",
@@ -114,7 +114,7 @@ export const PROVIDER_REGISTRY: FreeProvider[] = [
     priority: 9,
     enabled: true,
     maxRetries: 3,
-    timeoutMs: 120000,
+    timeoutMs: 45000,
   },
   {
     name: "gemini",
@@ -124,7 +124,7 @@ export const PROVIDER_REGISTRY: FreeProvider[] = [
     priority: 10,
     enabled: true,
     maxRetries: 3,
-    timeoutMs: 120000,
+    timeoutMs: 45000,
   },
   {
     name: "xai",
@@ -134,7 +134,7 @@ export const PROVIDER_REGISTRY: FreeProvider[] = [
     priority: 11,
     enabled: true,
     maxRetries: 3,
-    timeoutMs: 120000,
+    timeoutMs: 45000,
   },
   {
     name: "perplexity",
@@ -144,7 +144,7 @@ export const PROVIDER_REGISTRY: FreeProvider[] = [
     priority: 12,
     enabled: true,
     maxRetries: 3,
-    timeoutMs: 120000,
+    timeoutMs: 45000,
   },
   {
     name: "cerebras",
@@ -154,7 +154,7 @@ export const PROVIDER_REGISTRY: FreeProvider[] = [
     priority: 13,
     enabled: true,
     maxRetries: 3,
-    timeoutMs: 120000,
+    timeoutMs: 45000,
   },
   {
     name: "cloudflare",
@@ -164,7 +164,7 @@ export const PROVIDER_REGISTRY: FreeProvider[] = [
     priority: 99,
     enabled: false,
     maxRetries: 3,
-    timeoutMs: 120000,
+    timeoutMs: 45000,
   },
   {
     name: "nvidia",
@@ -174,7 +174,7 @@ export const PROVIDER_REGISTRY: FreeProvider[] = [
     priority: 14,
     enabled: true,
     maxRetries: 3,
-    timeoutMs: 120000,
+    timeoutMs: 45000,
   },
   {
     name: "voyage",
@@ -184,7 +184,7 @@ export const PROVIDER_REGISTRY: FreeProvider[] = [
     priority: 99,
     enabled: false,
     maxRetries: 3,
-    timeoutMs: 120000,
+    timeoutMs: 45000,
   },
   {
     name: "jina",
@@ -194,7 +194,7 @@ export const PROVIDER_REGISTRY: FreeProvider[] = [
     priority: 15,
     enabled: true,
     maxRetries: 3,
-    timeoutMs: 120000,
+    timeoutMs: 45000,
   },
   {
     name: "parasail",
@@ -204,7 +204,7 @@ export const PROVIDER_REGISTRY: FreeProvider[] = [
     priority: 16,
     enabled: true,
     maxRetries: 3,
-    timeoutMs: 120000,
+    timeoutMs: 45000,
   },
   {
     name: "featherless",
@@ -214,7 +214,7 @@ export const PROVIDER_REGISTRY: FreeProvider[] = [
     priority: 17,
     enabled: true,
     maxRetries: 3,
-    timeoutMs: 120000,
+    timeoutMs: 45000,
   },
 ];
 
