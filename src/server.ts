@@ -4,6 +4,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { RouterEngine } from "./router-engine.js";
 import type { ChatChunk } from "./types.js";
+import { DASHBOARD_HTML } from "./dashboard.js";
 
 export interface ServerOptions {
   port?: number;
@@ -66,7 +67,7 @@ function modelsToList(models: Record<string, string[]>) {
       data.push({ id, object: "model", owned_by: provider });
     }
   }
-  return { object: "list", data };
+  return { object: "list", data: [{ id: "auto", object: "model", owned_by: "aether" }, ...data] };
 }
 
 export function createServer(opts: ServerOptions = {}): http.Server {
@@ -88,6 +89,55 @@ export function createServer(opts: ServerOptions = {}): http.Server {
     }
 
     try {
+      if (method === "GET" && (path === "/" || path === "/dashboard")) {
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+        res.end(DASHBOARD_HTML);
+        return;
+      }
+
+      if (method === "GET" && path === "/api/status") {
+        const [health, models] = await Promise.all([engine.healthAll(), engine.listFreeModels()]);
+        const healthMap = new Map(health.map((h: any) => [h.provider, h]));
+        const usable = new Set(Object.keys(models));
+        return sendJson(res, 200, {
+          providers: engine.configs_.filter((c) => usable.has(c.name)).map((c) => ({
+            name: c.name, type: c.type, models: models[c.name] ?? c.models,
+            connected: c.type === "ollama" || c.type === "mock" || Boolean(c.apiKey),
+            healthy: Boolean(healthMap.get(c.name)?.healthy),
+          })),
+          catalog: engine.configs_.map((c) => ({ name: c.name, type: c.type, connected: c.type === "ollama" || c.type === "mock" || Boolean(c.apiKey) })),
+          models: ["auto", ...Object.values(models).flat()],
+        });
+      }
+
+      if (method === "POST" && path === "/api/connect") {
+        const body = await parseJsonBody(req);
+        const provider = String(body?.provider ?? "");
+        const key = String(body?.key ?? "").trim();
+        if (!provider || !key) return sendJson(res, 400, { error: "provider and key are required" });
+        if (!engine.configs_.some((c) => c.name === provider)) return sendJson(res, 404, { error: `Unknown provider: ${provider}` });
+        engine.setKey(provider, key);
+        return sendJson(res, 200, { status: "ok", message: `${provider} connected. Key stored only on this machine (~/.aether/keys.json).` });
+      }
+
+      if (method === "POST" && path === "/v1/messages") {
+        // Anthropic Messages format (Claude Code) -> Aether router.
+        const body = await parseJsonBody(req);
+        const system = typeof body?.system === "string" ? [{ role: "system", content: body.system }] : [];
+        const msgs = Array.isArray(body?.messages) ? body.messages.map((m: any) => ({
+          role: m.role,
+          content: typeof m.content === "string" ? m.content : (m.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n"),
+        })) : [];
+        if (!msgs.length) return sendJson(res, 400, { error: { type: "invalid_request_error", message: "messages array is required" } });
+        const result = await engine.chat([...system, ...msgs], [], { maxTokens: body?.max_tokens });
+        return sendJson(res, 200, {
+          id: `msg_${Date.now()}`, type: "message", role: "assistant", model: result.model,
+          content: [{ type: "text", text: result.text }],
+          stop_reason: "end_turn",
+          usage: { input_tokens: result.usage?.input_tokens ?? 0, output_tokens: result.usage?.output_tokens ?? 0 },
+        });
+      }
+
       if (method === "GET" && path === "/health") {
         const [all, healthies] = await Promise.all([
           engine.listFreeModels(),
@@ -210,7 +260,8 @@ export function startServer(opts: ServerOptions = {}): http.Server {
   const server = createServer({ ...opts, engine });
   server.listen(port, host, () => {
     const providerCount = engine.configs_.filter((c) => c.enabled).length;
-    console.log(`Aether free-model server running at http://localhost:${port}`);
+    console.log(`Aether gateway running at http://localhost:${port}`);
+    console.log(`  Dashboard: http://localhost:${port}/dashboard`);
     console.log(`Endpoints:`);
     console.log(`  GET  /health`);
     console.log(`  GET  /v1/models`);
