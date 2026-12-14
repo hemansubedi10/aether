@@ -1,4 +1,5 @@
-﻿import * as http from "node:http";
+#!/usr/bin/env node
+import * as http from "node:http";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { RouterEngine } from "./router-engine.js";
