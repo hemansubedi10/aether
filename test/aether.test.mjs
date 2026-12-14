@@ -34,7 +34,7 @@ test("CLI --help and --version work", () => {
   const help = execFileSync("node", ["dist/index.js", "--help"], { encoding: "utf8" });
   assert.match(help, /Aether/);
   const version = execFileSync("node", ["dist/index.js", "--version"], { encoding: "utf8" });
-  assert.match(version, /aether-ai \d+\.\d+\.\d+/);
+  assert.match(version, /aether \d+\.\d+\.\d+/);
 });
 
 test("CLI one-shot with mock completes fast", () => {
