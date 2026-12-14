@@ -33,19 +33,3 @@ Provider  Model  Requests  Input Tok  Output Tok  Cost (USD)
 
 Provider health:
   ollama-local: unhealthy (fetch failed)
-  openrouter-free: healthy
-  groq: unhealthy (HTTP 401)
-  mistral: unhealthy (fetch failed)
-  cohere: unhealthy (HTTP 401)
-  huggingface: unhealthy (fetch failed)
-  fireworks: unhealthy (HTTP 401)
-  together: unhealthy (HTTP 401)
-  deepseek: unhealthy (HTTP 401)
-  gemini: unhealthy (HTTP 404)
-  xai: unhealthy (HTTP 401)
-  perplexity: unhealthy (HTTP 404)
-  cerebras: unhealthy (HTTP 403)
-  nvidia: healthy
-  jina: healthy
-  parasail: unhealthy (fetch failed)
-  featherless: unhealthy (HTTP 404)
