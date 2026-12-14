@@ -960,6 +960,71 @@ export const CommandHandler: Record<string, CommandHandler> = {
     },
 
   },
+  clear: {
+    help: "/clear - Clear conversation history",
+    run: (_args: string[], ctx: CommandContext) => {
+      ctx.session.messages = [];
+      return "Conversation cleared.";
+    },
+  },
+  compact: {
+    help: "/compact - Compact history to save tokens",
+    run: (_args: string[], ctx: CommandContext) => {
+      const before = ctx.session.messages.length;
+      ctx.session.messages = ctx.session.messages.slice(-10);
+      return `Compacted: ${before} -> ${ctx.session.messages.length} messages kept.`;
+    },
+  },
+  mode: {
+    help: "/mode <normal|plan|yolo> - Switch permission mode",
+    run: (args: string[], ctx: CommandContext) => {
+      const m = args[0];
+      if (!m) return `Mode: ${ctx.agent.getMode?.() ?? "normal"}. Use /mode plan or /mode yolo.`;
+      try { ctx.agent.setMode(m); return `Mode: ${m}`; } catch (e: any) { return e.message; }
+    },
+  },
+  tools: {
+    help: "/tools - List agent tools (built-in + plugins + MCP)",
+    run: (_args: string[], ctx: CommandContext) => {
+      const names = ctx.agent.registry?.list?.().map((t: any) => t.name) ?? [];
+      return names.length ? `Tools (${names.length}):\n` + names.map((n: string) => `  ${n}`).join("\n") : "No tools registered yet (send a message first to load plugins/MCP).";
+    },
+  },
+  plugins: {
+    help: "/plugins - List installed plugins and MCP servers",
+    run: () => {
+      const dir = path.join(os.homedir(), ".aether", "plugins");
+      let files: string[] = [];
+      try { files = fs.readdirSync(dir).filter((f) => f.endsWith(".mjs") || f.endsWith(".js")); } catch {}
+      let mcp = "none";
+      try {
+        const cfg = JSON.parse(fs.readFileSync(path.join(os.homedir(), ".aether", "mcp.json"), "utf8"));
+        mcp = Object.keys(cfg.mcpServers ?? cfg).join(", ") || "none";
+      } catch {}
+      return `Plugins (~/.aether/plugins): ${files.join(", ") || "none"}\nMCP servers (~/.aether/mcp.json): ${mcp}\nSkills: ~/.aether/skills/*.md`;
+    },
+  },
+  doctor: {
+    help: "/doctor - Check providers, keys, plugins, MCP",
+    run: async (_args: string[], ctx: CommandContext) => {
+      const lines = [`Node ${process.version}`, `CWD ${process.cwd()}`];
+      try {
+        const health = await ctx.router.healthAll();
+        for (const h of health) lines.push(`${h.provider}: ${h.healthy ? "healthy" : "unhealthy"}`);
+      } catch (e: any) { lines.push(`providers: ${e.message}`); }
+      lines.push("Fix: ollama pull qwen2.5-coder:7b  OR  /connect openrouter-free <key>");
+      return lines.join("\n");
+    },
+  },
+  init: {
+    help: "/init - Create AETHER.md project instructions",
+    run: () => {
+      const file = path.join(process.cwd(), "AETHER.md");
+      if (fs.existsSync(file)) return "AETHER.md already exists.";
+      fs.writeFileSync(file, "# Project instructions for Aether\n\n- Describe build/test commands here.\n- Describe code style and rules here.\n");
+      return `Created ${file}`;
+    },
+  },
 
 };
 
