@@ -56,7 +56,7 @@ npm install -g @hemansubedi10/aethercli
 ```bash
 aether                      # interactive TUI — press / for commands
 aether "explain this repo"  # one-shot prompt
-aether serve                # gateway + dashboard → http://localhost:31415/dashboard
+aether serve                # provider dashboard → http://localhost:31415/dashboard (PORT=xxxx to change)
 ```
 
 **3. Connect a model** — pick your path:
@@ -104,7 +104,7 @@ No model, no key — verifies the full agent loop instantly.
 | 🛟 | **Automatic failover** | Provider throws or rate-limits? Router moves to the next. One clear error only if *everything* is down. |
 | 💓 | **Circuit-breaker health** | Per-provider failure tracking with cooldown. `/providers` shows live status. |
 | 🤖 | **Agentic tool loop** | `read_file`, `write_file`, `edit_file`, `list_dir`, `bash`, `glob`, `grep`, `web_search`, `vision`, `git`. |
-| 🎛️ | **Gateway + dashboard** | One local endpoint, OpenAI **and** Anthropic compatible. |
+| 🎛️ | **Provider dashboard + gateway** | Manage all providers/keys/models/combos/usage at `localhost:31415/dashboard`; one local endpoint, OpenAI **and** Anthropic compatible. |
 | 🔌 | **Plugins + MCP** | `.mjs` plugins in `~/.aether/plugins/`; any MCP server via `~/.aether/mcp.json`. |
 | ⌨️ | **Claude/agy-style CLI** | `/` palette, `@file` mentions, `!shell`, history, status footer. |
 | 🧠 | **Persistent memory** | Remembers you across sessions, locally. |
@@ -113,6 +113,7 @@ No model, no key — verifies the full agent loop instantly.
 | 🏟️ | **Model arena** | Blind A/B voting, Elo leaderboard. `/arena` |
 | ↩️ | **Checkpoints** | Snapshot before edits, roll back anytime. |
 | 💾 | **Sessions & combos** | Named sessions and provider combos. |
+| 🧭 | **Prompt pipeline** | Simple prompt → intent + repo context + plan + verify, shown transparently (`--raw` to disable). |
 | 🗜️ | **Token saver** | Tool results compressed before eating your context. |
 
 <img src="https://raw.githubusercontent.com/hemansubedi10/aether/main/assets/aether-arena.svg" alt="Live Model Arena" width="100%">
