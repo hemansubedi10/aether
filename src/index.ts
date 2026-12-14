@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 import * as path from "node:path";
 import * as os from "node:os";
 import { RouterEngine } from "./router-engine.js";
