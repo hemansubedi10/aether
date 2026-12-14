@@ -1,14 +1,13 @@
 {
-  "name": "@hemansubedi/aether-ai",
+  "name": "aethercli",
   "version": "1.4.0",
   "description": "The Aether CLI: the free, unlimited, multi-provider LLM CLI - install like KiloCode, run like Claude Code.",
   "type": "module",
   "main": "dist/index.js",
   "bin": {
     "aether": "dist/index.js",
-    "aether-ai": "dist/index.js",
-    "aether-server": "dist/server.js",
-    "aether-ai-server": "dist/server.js"
+    "aethercli": "dist/index.js",
+    "aether-server": "dist/server.js"
   },
   "scripts": {
     "build": "tsc",
@@ -41,9 +40,6 @@
     "typescript": "^7.0.0",
     "tsx": "^4.0.0",
     "@types/node": "^22.0.0"
-  },
-  "publishConfig": {
-    "access": "public"
   },
   "files": [
     "dist",
