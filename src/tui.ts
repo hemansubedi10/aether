@@ -104,6 +104,9 @@ export class TUI {
   private escBuffer = "";
   private ctrlCArmed = false;
   private pipelineOverride: boolean | undefined;
+  private streamedChars = 0;
+  private toolStartedAt = 0;
+  private updateNotice: string | null = null;
   private lineQueue: Promise<void> = Promise.resolve();
 
   constructor(opts: TUIOptions) {
@@ -149,6 +152,17 @@ export class TUI {
   }
   setPipeline(on: boolean): void {
     this.pipelineOverride = on;
+  }
+
+  /** Update popup rendered inside the TUI so it never corrupts the alt-screen. */
+  showUpdatePopup(text: string): void {
+    this.updateNotice = text;
+    if (this.interactive && this.isTty) {
+      this.messages.push({ role: "system", content: text });
+      this.render();
+    } else {
+      process.stderr.write(text.replace(ANSI_RE, "") + "\n");
+    }
   }
 
   showSystem(text: string): void {
@@ -208,7 +222,7 @@ export class TUI {
       `${provider} · ${model} · mode ${mode} · pipeline ${this.pipelineOn() ? "on" : "off"}`,
       this.cwdDisplay(),
       "Type a prompt — the pipeline adds intent, repo context and a plan, shown before it runs.",
-      "/help commands · @file attach · !shell · Tab complete · ↑ history · Ctrl+D exit",
+      "/help commands · ? shortcuts · Shift+Tab mode · @file attach · !shell · Tab complete · ↑ history · Ctrl+D exit",
     ].join("\n");
   }
 
@@ -337,7 +351,8 @@ export class TUI {
     while (out.length < 2 + bodyHeight) out.push("");
     if (this.thinking) {
       const secs = Math.floor((Date.now() - this.thinkingSince) / 1000);
-      out.push(this.yellow(` ${SPINNER[this.spinnerIdx % SPINNER.length]} ${this.activity}… ${secs}s`));
+      const tok = this.streamedChars > 0 ? ` · ~${Math.round(this.streamedChars / 4)} tok` : "";
+      out.push(this.yellow(` ${SPINNER[this.spinnerIdx % SPINNER.length]} ${this.activity}… ${secs}s${tok}`) + this.gray("  (Ctrl+C interrupt)"));
     }
     if (palette.length) {
       const nameW = Math.max(...palette.map(([n]) => n.length));
@@ -349,7 +364,8 @@ export class TUI {
     out.push(this.gray("─".repeat(width)));
     inputLines.forEach((l, i) => out.push(i === 0 ? ` ${this.cyan("›")} ${l}` : `   ${l}`));
     const cwdShort = this.cwdDisplay().length > 34 ? "…" + this.cwdDisplay().slice(-33) : this.cwdDisplay();
-    const left = ` ${provider} · ${model} · ${mode.toLowerCase()} · ${cwdShort} · ${this.session.messages.length} msgs${this.scrollUpLines ? ` · ↑${this.scrollUpLines} (PgDn)` : ""}`;
+    const ctxChars = this.session.messages.reduce((n, m) => n + messageText(m).length, 0);
+    const left = ` ${provider} · ${model} · ⏵ ${mode.toLowerCase()} (shift+tab) · ${cwdShort} · ${this.session.messages.length} msgs · ctx ~${Math.round(ctxChars / 4)} tok${this.scrollUpLines ? ` · ↑${this.scrollUpLines} (PgDn)` : ""}`;
     const hints = "/ cmds · @file · !shell · Tab";
     const status = left.length + hints.length + 3 <= width ? left + " ".repeat(width - left.length - hints.length) + hints : truncate(left, width);
     out.push(this.gray(status));
@@ -431,7 +447,8 @@ export class TUI {
       if (ch === "\u0015") { this.input = this.input.slice(this.cursor); this.cursor = 0; i++; continue; } // Ctrl+U
       if (ch === "\u000b") { this.input = this.input.slice(0, this.cursor); i++; continue; } // Ctrl+K
       if (ch === "\u0017") { this.deleteWord(); i++; continue; } // Ctrl+W
-      if (ch === "\u000c") { this.render(); i++; continue; } // Ctrl+L
+      if (ch === "\u000c") { this.messages = [{ role: "welcome", content: this.welcomeText() }]; this.scrollUpLines = 0; this.render(); i++; continue; } // Ctrl+L clear display (session kept)
+      if (ch === "?" && !this.input) { this.showShortcuts(); i++; continue; }
       if (ch >= " ") {
         // Consume a run of printable text at once (paste without markers).
         let j = i;
@@ -470,8 +487,41 @@ export class TUI {
       case `${ESC}[5~`: this.scrollUpLines += Math.max(5, this.termHeight() - 8); break;
       case `${ESC}[6~`: this.scrollUpLines = Math.max(0, this.scrollUpLines - Math.max(5, this.termHeight() - 8)); break;
       case `${ESC}\r`: case `${ESC}\n`: this.insertText("\n"); break; // Alt+Enter
+      case `${ESC}[Z`: this.cycleMode(); break; // Shift+Tab: cycle execution mode
       default: break;
     }
+  }
+
+  private cycleMode(): void {
+    const order = ["normal", "plan", "yolo"];
+    const cur = this.agent.getMode?.() ?? "normal";
+    const next = order[(order.indexOf(cur) + 1) % order.length];
+    try {
+      this.agent.setMode(next);
+      const note = next === "plan" ? "read-only: explores + plans, no writes/shell"
+        : next === "yolo" ? "auto-approve everything (careful)"
+        : "normal: full tools, destructive actions called out";
+      this.messages.push({ role: "system", content: `⏵ mode: ${next} — ${note}` });
+    } catch {
+      this.messages.push({ role: "system", content: "Mode switching unavailable in this session." });
+    }
+    this.render();
+  }
+
+  private showShortcuts(): void {
+    this.messages.push({ role: "system", content: [
+      "Keyboard shortcuts",
+      "  /            command palette (↑↓ select · Tab/Enter complete)",
+      "  ?            this panel (empty prompt)",
+      "  Shift+Tab    cycle mode: normal → plan (read-only) → yolo (auto-approve)",
+      "  @file        attach file context      !cmd   run shell command",
+      "  ↑ / ↓        history (or palette)     PgUp/PgDn  scroll transcript",
+      "  Ctrl+A/E/U/K/W  line editing          Alt+Enter  newline",
+      "  Ctrl+L       clear display            Ctrl+C  interrupt / clear input",
+      "  Ctrl+D       exit (empty prompt)      Esc     clear input",
+      "  Tab          complete command / cycle provider",
+    ].join("\n") });
+    this.render();
   }
 
   private onCtrlC(): void {
@@ -606,6 +656,7 @@ export class TUI {
     }
     const history = this.session.messages.filter((m): m is Message => m.role !== "system");
     this.session.add({ role: "user", content: text });
+    this.streamedChars = 0;
     this.startSpinner("thinking");
 
     let live: Msg | null = null;
@@ -616,6 +667,7 @@ export class TUI {
         const c = chunk as ChatChunk & { result?: unknown };
         if (c.type === "text" && c.text) {
           assistantText += c.text;
+          this.streamedChars += c.text.length;
           if (!live) { live = { role: "assistant", content: "" }; this.messages.push(live); }
           live.content += c.text;
           this.activity = "writing";
@@ -623,12 +675,15 @@ export class TUI {
           toolCalls.push(c.tool_call);
           live = null;
           this.activity = `running ${c.tool_call.function.name}`;
-          this.messages.push({ role: "tool", content: `⚙ ${summarizeToolCall(c.tool_call.function.name, c.tool_call.function.arguments)}` });
+          this.toolStartedAt = Date.now();
+          this.messages.push({ role: "tool", content: `◐ ${summarizeToolCall(c.tool_call.function.name, c.tool_call.function.arguments)}` });
         } else if ((c.type as string) === "tool_result") {
-          // Forward-compatible: backend may start yielding tool results.
-          this.messages.push({ role: "tool", content: `  ↳ ${summarizeToolResult(c.result ?? c.text ?? "")}` });
+          const secs = this.toolStartedAt ? ((Date.now() - this.toolStartedAt) / 1000).toFixed(1) : "?";
+          const failed = /^(error|failed|exception)/i.test(String(c.result ?? "").trim());
+          this.activity = "thinking";
+          this.messages.push({ role: "tool", content: `  ${failed ? "✗" : "✓"} ${summarizeToolResult(c.result ?? c.text ?? "")} (${secs}s)` });
         } else if (c.type === "error" && c.error) {
-          this.messages.push({ role: "system", content: `[error] ${friendlyError(c.error)}` });
+          this.messages.push({ role: "system", content: `✗ ${friendlyError(c.error)}\n  Try /doctor, /providers, or /combo select cloud.` });
         }
         this.scheduleRender();
       }
