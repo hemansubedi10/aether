@@ -1,7 +1,7 @@
 {
   "name": "@hemansubedi10/aethercli",
-  "version": "1.5.0",
-  "description": "The Aether CLI: a free, multi-provider LLM CLI with automatic failover - install like KiloCode, run like Claude Code.",
+  "version": "1.6.0",
+  "description": "Aether: free multi-provider AI gateway + coding CLI. One local /v1 endpoint, combos with routing strategies, free-tier providers, Claude Code/Codex/Cursor configs, update popup.",
   "type": "module",
   "main": "dist/index.js",
   "bin": {
