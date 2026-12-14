@@ -49,7 +49,7 @@ Aether installs like KiloCode and runs like Claude Code. One line, no setup beyo
 
 | Flag | Description |
 |------|-------------|
-| `-v`, `--version` | Print the version (`aether-ai 1.1.0`) and exit |
+| `-v`, `--version` | Print the version (`aether-ai 1.2.0`) and exit |
 | `-h`, `--help` | Print the help text (same as `/help`) and exit |
 | `--plan` | Start in plan mode (step-by-step approval) |
 | `--yolo` | Start in yolo mode (autonomous execution) |
@@ -57,7 +57,7 @@ Aether installs like KiloCode and runs like Claude Code. One line, no setup beyo
 
 ```text
 $ aether-ai --version
-aether-ai 1.1.0
+aether-ai 1.2.0
 
 $ aether-ai --help
 Aether - the free, unlimited, multi-provider LLM CLI
@@ -199,6 +199,24 @@ $ npx tsx src/index.ts /stats
 | `/keys` | List which providers have API keys configured |
 | `/disconnect <provider>` | Remove an API key |
 | `/exit` (or `/quit`) | Exit the TUI |
+
+## Aether Gateway (dashboard + one endpoint)
+
+Like OmniRoute / 9Router in spirit, original Aether implementation: connect all
+models once, then your own CLI works in front.
+
+```bash
+node dist/index.js serve        # gateway + dashboard
+# Dashboard:  http://localhost:31415/dashboard
+# OpenAI API: http://localhost:31415/v1   (model: auto)
+# Anthropic:  http://localhost:31415/v1/messages  (Claude Code format)
+```
+
+Dashboard: provider health, connect API keys (stored only on your machine),
+model list, test chat, copy-paste endpoints for Claude Code / Codex / Cursor /
+Cline / OpenCode. Routing: local/free first, then connected providers by
+priority, automatic failover + circuit breaker, token-saver compression of
+long tool results before they reach the model.
 
 ## How It Works
 
