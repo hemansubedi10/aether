@@ -1,462 +1,284 @@
-# Aether
+<div align="center">
 
-<p align="center"><img src="https://raw.githubusercontent.com/hemansubedi10/aether/main/assets/aether-banner.svg" alt="Aether Banner" width="100%"></p>
+<img src="https://raw.githubusercontent.com/hemansubedi10/aether/main/assets/aether-banner.svg" alt="Aether Banner" width="100%">
 
-[![GitHub stars](https://img.shields.io/github/stars/hemansubedi10/aether?style=for-the-badge&color=blue)](https://github.com/hemansubedi10/aether)
-[![GitHub forks](https://img.shields.io/github/forks/hemansubedi10/aether?style=for-the-badge&color=green)](https://github.com/hemansubedi10/aether)
-[![GitHub issues](https://img.shields.io/github/issues/hemansubedi10/aether?style=for-the-badge&color=red)](https://github.com/hemansubedi10/aether)
-[![GitHub workflow status](https://img.shields.io/github/actions/workflow/status/hemansubedi10/aether/update-preview.yml?style=for-the-badge&color=blueviolet)](https://github.com/hemansubedi10/aether/actions)
-[![Node version](https://img.shields.io/node/v?style=for-the-badge&color=yellow)](https://nodejs.org)
+# ⚡ Aether
+
+### Every AI model. One terminal. Zero lock-in.
+
+**A free, multi-provider AI coding agent for your terminal — install like KiloCode, run like Claude Code.**
+
+[![npm version](https://img.shields.io/npm/v/@hemansubedi10/aethercli?style=for-the-badge&color=cb3837&logo=npm)](https://www.npmjs.com/package/@hemansubedi10/aethercli)
+[![npm downloads](https://img.shields.io/npm/dm/@hemansubedi10/aethercli?style=for-the-badge&color=blue)](https://www.npmjs.com/package/@hemansubedi10/aethercli)
+[![GitHub stars](https://img.shields.io/github/stars/hemansubedi10/aether?style=for-the-badge&color=gold)](https://github.com/hemansubedi10/aether/stargazers)
 [![License](https://img.shields.io/github/license/hemansubedi10/aether?style=for-the-badge&color=orange)](https://github.com/hemansubedi10/aether/blob/main/LICENSE)
-
-**The free, multi-provider LLM CLI -- install like KiloCode, run like Claude Code.** Local Ollama is unlimited on your own machine; cloud free tiers have their own limits, and Aether fails over between providers when one is exhausted.
-
-<p align="center"><img src="https://raw.githubusercontent.com/hemansubedi10/aether/main/assets/aether-router.svg" alt="Multi-provider routing with automatic failover" width="100%"></p>
-
-Aether is a Claude Code / Kilo-class AI agent for your terminal. It unifies every model behind one interface -- local Ollama models, OpenRouter free-tier, and any OpenAI-compatible endpoint -- so you can switch models on the fly without changing your workflow. It runs fully local with **zero token limits and zero cost**, tracks provider health with a circuit breaker, and drives real tools (read, write, edit, glob, grep, bash, git, web search, and vision) in an agentic loop. No API keys required to get started.
-
-## What is Aether?
-
-Aether is a TypeScript CLI agent that turns your terminal into an autonomous coding assistant. At its heart is a **router** that keeps a priority-ordered list of providers and automatically fails over when one degrades. A **health tracker** opens a circuit breaker on repeated failures, so bad providers get skipped instead of blocking you. Everything streams through a ChatGPT-style TUI, and sessions, costs, checkpoints, and custom skills all persist on disk.
-
-## Features
-
-<p align="center"><img src="https://raw.githubusercontent.com/hemansubedi10/aether/main/assets/aether-arena.svg" alt="Live Model Arena" width="100%"></p>
-
-| Feature | Description |
-|---------|-------------|
-| Multi-provider routing | One unified interface over Ollama, OpenRouter free-tier, and any OpenAI-compatible endpoint. Switch with `/model` and `/provider`. |
-| Automatic failover | If a provider throws, the router records the failure and moves to the next enabled provider. A single consolidated error is yielded only if every provider is down. |
-| Circuit breaker health tracking | Per-provider health state: failures, last check, circuit open/closed, and cooldown. `/providers` shows live status. |
-| Agentic tool loop | The model drives tools until it stops requesting them: `read_file`, `write_file`, `edit_file`, `list_dir`, `bash`, `glob`, `grep`, `web_search`, `vision`, and `git`. |
-| Streaming TUI | A ChatGPT-style terminal interface with streaming output, conversation history, regenerate, and side-by-side model comparison. |
-| Persistent memory | Long-term memory stored on disk so the agent remembers you across sessions. |
-| Plan / Yolo modes | `--plan` for step-by-step approval, `--yolo` for autonomous execution. |
-| Token & cost tracker | Per-provider, per-model request, input/output token counts, and estimated USD cost. `/cost` and `/reset-cost`. |
-| Tournament arena with Elo | Blind A/B voting between models with Elo ranking and a leaderboard. `/arena`. |
-| Custom slash commands (skills) | Drop `.md` files in `~/.aether/skills/` to define reusable commands. `/skills` and `/skill <name>`. |
-| Checkpoint / undo | Snapshot file state before edits so you can roll back. |
-| Session persistence | Save, load, list, and clear named sessions as JSON under `~/.aether/sessions/`. |
-| Named combos | Group providers into named combos and switch between them in one step. `/combo`. |
-| One repo, two tools | The same routing engine powers both the CLI agent and an HTTP server (`npx tsx src/server.ts`). |
-## The CLI
-
-Aether installs like KiloCode and runs like Claude Code. One line, no setup beyond Node.js 20+.
-
-### CLI flags
-
-`aether` understands standard flags before the prompt:
-
-| Flag | Description |
-|------|-------------|
-| `-v`, `--version` | Print the version (`aether 1.4.0`) and exit |
-| `-h`, `--help` | Print the help text (same as `/help`) and exit |
-| `--plan` | Start in plan mode (step-by-step approval) |
-| `--yolo` | Start in yolo mode (autonomous execution) |
-| `--no-stream` | Disable streaming output in one-shot mode |
-
-```text
-$ aether --version
-aether 1.4.0
-
-$ aether --help
-Aether - the free, multi-provider LLM CLI
-
-Usage: aether [options] [prompt]
-
-Options:
-  -h, --help        Show this help text and exit
-  -v, --version     Print the version and exit
-  --plan            Run in plan mode (step-by-step approval)
-  --yolo            Run in yolo mode (autonomous execution)
-  --no-stream       Disable streaming output in one-shot mode
-```
-
-Flags are parsed from `process.argv` before the remaining args are treated as the prompt, so `aether --yolo "fix the tests"` runs the prompt in yolo mode.
-### Install
+[![Node](https://img.shields.io/badge/Node-20%2B-339933?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org)
 
 ```bash
 npm install -g @hemansubedi10/aethercli
 aether
 ```
 
+[🚀 Quick Start](#-quick-start) · [✨ Features](#-features) · [🎛️ Gateway](#️-aether-gateway--dashboard--one-endpoint) · [🔌 Plugins + MCP](#-plugins--mcp) · [⌨️ Commands](#️-slash-commands) · [❓ FAQ](#-faq)
 
-| Platform | Command |
-|----------|---------|
-| Manual (all platforms) | `git clone https://github.com/hemansubedi10/aether && cd aether && npm install && npm run build && node dist/index.js --help` |
-| Test offline, no model/key | `AETHER_MOCK=1 node dist/index.js "hello"` |
-| Local model (free, private) | Install Ollama, then `ollama pull qwen2.5-coder:7b` and run `node dist/index.js "hello"` |
-| Free cloud key | `OPENROUTER_API_KEY=<key> node dist/index.js "hello"` (or `/connect openrouter-free <key>` in the TUI) |
+</div>
 
-The installers drop `aether` and `aether-server` on your `PATH`, install dependencies, and verify Node.js 20+.
+---
 
-### Zero install for a try
+## 🤔 Why Aether?
 
-`npx` runs the source directly -- no clone, no install:
+Every AI tool locks you into one provider, one bill, one rate limit. **Aether flips it:** connect *all* your models — local Ollama (unlimited, free, private), OpenRouter free tier, Groq, Gemini, and any OpenAI-compatible endpoint — behind **one CLI and one local gateway**. When one provider hits its limit, Aether fails over to the next automatically. You keep coding.
 
-```text
-$ npx tsx src/index.ts "explain this repo"
-Aether is a TypeScript CLI agent that turns your terminal into an
-autonomous coding assistant. At its heart is a router that keeps a
-priority-ordered list of providers and automatically fails over when
-one degrades...
+> 💡 **No API key? No problem.** Start with local Ollama or the built-in mock provider, then connect free cloud tiers from the dashboard whenever you're ready.
+
+<img src="https://raw.githubusercontent.com/hemansubedi10/aether/main/assets/aether-router.svg" alt="Multi-provider routing with automatic failover" width="100%">
+
+```mermaid
+flowchart LR
+    You["🧑‍💻 You<br/>aether CLI"] --> Router["⚡ Aether Router<br/>failover + circuit breaker"]
+    Router --> Ollama["🦙 Ollama<br/>local · unlimited"]
+    Router --> Free["🆓 Free tiers<br/>Groq · Gemini · OpenRouter"]
+    Router --> Cloud["☁️ Any OpenAI-compatible endpoint"]
+    Router --> Tools["🛠️ Agent tools<br/>files · bash · git · web · MCP"]
+    Dash["🎛️ Dashboard<br/>localhost:31415"] -.-> Router
 ```
 
-## Visual Demo
+## 🚀 Quick Start
 
-```text
-$ npx tsx src/index.ts
-
-+- Aether --------------------------------------------------+
-|                                                           |
-|  ollama-local Â· qwen2.5:7b                                |
-|                                                           |
-|  ? Build a REST API in Node.js with CRUD endpoints         |
-|                                                           |
-|  ? [tool: read_file] src/index.ts                          |
-|  ? [tool: glob] src/**/*.ts                                |
-|  ? [tool: edit_file] src/routes/users.ts                   |
-|  ?                                                         |
-|  Here's a complete REST API with CRUD endpoints...         |
-|                                                           |
-|  ? Created src/routes/users.ts                             |
-|  ? Created src/routes/posts.ts                             |
-|  ? Created tests/routes/users.test.ts                      |
-|                                                           |
-|  ? _                                                       |
-+-----------------------------------------------------------+
-```
-
-Arena output:
-
-```text
-$ npx tsx src/index.ts /arena
-
-  ? Prompt: write a hello world server
-  ? Running 3 models in parallel...
-  ? [Model A] ollama-local Â· qwen2.5:7b
-  ? [Model B] openrouter-free Â· llama-3.1-8b:free
-  ? [Model C] groq Â· llama-3.1-8b-instant
-  ? Voting...
-  ? Winner: Model A (Elo +12)
-
-  ELO LEADERBOARD
-  1. Model A    1240  ââââââââââââ
-  2. Model B    1215  ââââââââââ
-  3. Model C    1142  ââââââââ
-```
-
-Session stats:
-
-```text
-$ npx tsx src/index.ts /stats
-
-  Aether Stats
-  ------------
-  Requests:      47
-  Input tokens:  182,431
-  Output tokens: 41,092
-  Est. cost:     $0.00 (all free providers)
-
-  Provider health
-  ollama-local       healthy  0 failures
-  openrouter-free    healthy  0 failures
-  groq               healthy  0 failures
-```
-
-## Features
-
-| Feature | Description |
-|---------|-------------|
-| Multi-provider routing | One interface over Ollama, OpenRouter free-tier, and any OpenAI-compatible endpoint. `/model` and `/provider`. |
-| Automatic failover | On error the router moves to the next enabled provider. One consolidated error only if every provider is down. |
-| Circuit breaker | 3 failures open the circuit for 60s; the provider is skipped instead of blocking you. |
-| Agentic tool loop | `read_file`, `write_file`, `edit_file`, `list_dir`, `bash`, `glob`, `grep`, `web_search`, `vision`, `git`. |
-| Streaming TUI | ChatGPT-style interface with streaming, history, regenerate, and model comparison. |
-| Persistent memory | Long-term memory on disk -- the agent remembers you across sessions. |
-| Plan / Yolo | `--plan` for step-by-step approval, `--yolo` for autonomous execution. |
-| Cost tracker | Per-provider, per-model input/output token counts and USD estimates. `/cost`, `/reset-cost`. |
-| Arena with Elo | Blind A/B voting between models with Elo ranking. `/arena`. |
-| Custom skills | Drop `.md` files in `~/.aether/skills/`. `/skills`, `/skill <name>`. |
-| Checkpoint / undo | Snapshot file state before edits so you can roll back. |
-| Sessions | Save, load, list, and clear named sessions as JSON. |
-| Combos | Named groups of providers -- create and switch in one step. |
-| HTTP server | Same engine as a server (`npx tsx src/server.ts`) for embedding. |
-
-## Commands
-
-| Command | Description |
-|---------|-------------|
-| `/help` | Show all available commands |
-| `/model <name>` | Switch the active model |
-| `/provider <name>` | Switch the active provider |
-| `/models` | List all available models across providers |
-| `/providers` | Show provider health status |
-| `/combo list | create <name> [provider...] | select <name> | delete <name>` | Manage named provider/model combos |
-| `/session save [name] | load <name> | list | clear` | Manage sessions |
-| `/arena` | Enter arena mode (compare models) |
-| `/cost` | Show token usage and estimated cost summary |
-| `/reset-cost` | Reset cost and token counters |
-| `/settings [set <key> <value> | reset]` | View or modify settings |
-| `/stats` | Show session stats, cost summary, and provider health |
-| `/skills` | List available custom skills |
-| `/skill <name> [args]` | Run a custom skill |
-| `/connect <provider> <api_key>` | Connect an API key (saved to `~/.aether/keys.json`) |
-| `/keys` | List which providers have API keys configured |
-| `/disconnect <provider>` | Remove an API key |
-| `/exit` (or `/quit`) | Exit the TUI |
-
-## Aether Gateway (dashboard + one endpoint)
-
-Like OmniRoute / 9Router in spirit, original Aether implementation: connect all
-models once, then your own CLI works in front.
+**1. Install** (Node.js 20+)
 
 ```bash
-node dist/index.js serve        # gateway + dashboard
-# Dashboard:  http://localhost:31415/dashboard
-# OpenAI API: http://localhost:31415/v1   (model: auto)
-# Anthropic:  http://localhost:31415/v1/messages  (Claude Code format)
+npm install -g @hemansubedi10/aethercli
 ```
 
-Dashboard: provider health, connect API keys (stored only on your machine),
-model list, test chat, copy-paste endpoints for Claude Code / Codex / Cursor /
-Cline / OpenCode. Routing: local/free first, then connected providers by
-priority, automatic failover + circuit breaker, token-saver compression of
-long tool results before they reach the model.
+**2. Run it**
 
-## Plugins + MCP (like Claude Code)
+```bash
+aether                      # interactive TUI — press / for commands
+aether "explain this repo"  # one-shot prompt
+aether serve                # gateway + dashboard → http://localhost:31415/dashboard
+```
 
-Two ways to give Aether new tools:
+**3. Connect a model** — pick your path:
 
-1. **Aether plugins** - drop a `.mjs` file in `~/.aether/plugins/` exporting
-   `{ name, tools: [{ def, execute }] }`. Tools join the agent loop.
-2. **MCP servers** - the same Model Context Protocol standard Claude Code
-   uses. Create `~/.aether/mcp.json`:
+<details>
+<summary><b>🦙 Option A — Local & unlimited (Ollama)</b></summary>
+
+```bash
+ollama pull qwen2.5-coder:7b
+aether "refactor this function"
+```
+
+Fully private, zero cost, zero rate limits. Aether auto-detects Ollama.
+
+</details>
+
+<details>
+<summary><b>🆓 Option B — Free cloud tiers (dashboard Connect Center)</b></summary>
+
+```bash
+aether serve
+# open http://localhost:31415/dashboard
+```
+
+One click opens each provider's official key page (OpenRouter, Groq, Gemini, Mistral, Cerebras, NVIDIA, Hugging Face, Together, Fireworks, DeepSeek, Cohere). Paste the key once — it stays on your machine in `~/.aether/keys.json`.
+
+</details>
+
+<details>
+<summary><b>🧪 Option C — Just try it (mock provider)</b></summary>
+
+```bash
+AETHER_MOCK=1 aether "hello"
+```
+
+No model, no key — verifies the full agent loop instantly.
+
+</details>
+
+## ✨ Features
+
+| | Feature | What it does |
+|---|---|---|
+| 🔀 | **Multi-provider routing** | Ollama, OpenRouter, any OpenAI-compatible endpoint. Switch live with `/model`, `/provider`. |
+| 🛟 | **Automatic failover** | Provider throws or rate-limits? Router moves to the next. One clear error only if *everything* is down. |
+| 💓 | **Circuit-breaker health** | Per-provider failure tracking with cooldown. `/providers` shows live status. |
+| 🤖 | **Agentic tool loop** | `read_file`, `write_file`, `edit_file`, `list_dir`, `bash`, `glob`, `grep`, `web_search`, `vision`, `git`. |
+| 🎛️ | **Gateway + dashboard** | One local endpoint, OpenAI **and** Anthropic compatible. |
+| 🔌 | **Plugins + MCP** | `.mjs` plugins in `~/.aether/plugins/`; any MCP server via `~/.aether/mcp.json`. |
+| ⌨️ | **Claude/agy-style CLI** | `/` palette, `@file` mentions, `!shell`, history, status footer. |
+| 🧠 | **Persistent memory** | Remembers you across sessions, locally. |
+| 🎯 | **Plan / Yolo modes** | `--plan` step-by-step, `--yolo` autonomous, `/mode` to switch. |
+| 💸 | **Token & cost tracker** | Per-provider/model tokens + estimated USD. `/cost` |
+| 🏟️ | **Model arena** | Blind A/B voting, Elo leaderboard. `/arena` |
+| ↩️ | **Checkpoints** | Snapshot before edits, roll back anytime. |
+| 💾 | **Sessions & combos** | Named sessions and provider combos. |
+| 🗜️ | **Token saver** | Tool results compressed before eating your context. |
+
+<img src="https://raw.githubusercontent.com/hemansubedi10/aether/main/assets/aether-arena.svg" alt="Live Model Arena" width="100%">
+
+## 🎛️ Aether Gateway — dashboard + one endpoint
+
+```bash
+aether serve   # 🎛️ http://localhost:31415/dashboard
+```
+
+Point **any** AI tool at Aether and it inherits every provider you've connected:
+
+```bash
+# OpenAI-compatible
+curl http://localhost:31415/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model":"auto","messages":[{"role":"user","content":"hello"}]}'
+
+# Anthropic-compatible
+curl http://localhost:31415/v1/messages \
+  -H "Content-Type: application/json" \
+  -d '{"model":"auto","max_tokens":256,"messages":[{"role":"user","content":"hello"}]}'
+```
+
+Model `auto` = best available provider, failover included.
+
+## 🔌 Plugins + MCP
+
+<details>
+<summary><b>🧩 Write a plugin in 30 seconds</b></summary>
+
+Drop `~/.aether/plugins/hello.mjs`:
+
+```js
+export default {
+  name: "hello",
+  tools: [{
+    def: {
+      name: "say_hello",
+      description: "Greet someone by name",
+      parameters: { type: "object", properties: { name: { type: "string" } }, required: ["name"] },
+    },
+    execute: async ({ name }) => `Hello, ${name}! 👋`,
+  }],
+};
+```
+
+Restart Aether — live. Check with `/plugins`, `/tools`.
+
+</details>
+
+<details>
+<summary><b>🌐 Connect an MCP server (Claude Code format)</b></summary>
+
+Create `~/.aether/mcp.json`:
 
 ```json
 {
   "mcpServers": {
     "filesystem": {
       "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-filesystem", "C:\\Users\\you\\Documents"]
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/path/to/allowed/dir"]
     }
   }
 }
 ```
 
-Every MCP tool appears in the agent as `mcp__<server>__<tool>`. Only add
-plugins/servers you trust: they run with your permissions.
+Tools appear as `mcp__<server>__<tool>`. Only add plugins/servers you trust.
 
+</details>
 
-## CLI interface (agy / Claude-style, original Aether)
+<details>
+<summary><b>📚 Custom slash commands (skills)</b></summary>
 
-- Type `/` — slash-command palette filters live, ↑↓ navigate, Tab completes
-- `@file` mention — file content is attached to your prompt
-- `!command` — run a shell command inline
-- ↑↓ input history, status footer (provider · model · cwd · hints)
-- Commands: `/help /model /provider /models /providers /combo /session /arena
-  /cost /stats /skills /connect /keys /clear /compact /mode /tools /plugins
-  /doctor /init /exit`
+Markdown files in `~/.aether/skills/` become reusable commands. `/skills` to browse, `/skill <name>` to run.
 
-## How It Works
+</details>
 
-Your prompt flows from the CLI, through the Router, and out to whichever provider is best right now.
+## ⌨️ Slash Commands
 
-```text
-  Your Prompt
-      v
-  +-------------+
-  |  Aether CLI  |  <- streaming TUI, tools, memory, arena
-  +------^-------+
-         v
-  +-------------+
-  |   Router    |  <- priority order, circuit breaker, automatic failover
-  +------^-------+
-    v v v v v v v
-  +---+---+---+---+---+---+---+
-  |Ollama|OpenRouter|Groq|Gemini|Mistral|...|  <- 17 free providers
-  +---+---+---+---+---+---+---+
+Type `/` in the TUI for the live palette. Highlights:
+
+| Command | Does |
+|---|---|
+| `/help` | All 27 commands |
+| `/model` · `/provider` · `/providers` | Switch + live health |
+| `/connect` · `/keys` | Free providers, key management |
+| `/mode` | Plan ↔ Yolo |
+| `/compact` · `/clear` | Context control |
+| `/tools` · `/plugins` | Everything the agent can call |
+| `/doctor` | Diagnose your setup |
+| `/cost` · `/stats` | Tokens, cost, usage |
+| `/arena` | Blind model A/B, Elo |
+| `/init` | Scaffold project config |
+
+Plus `@file` mentions, `!shell` inline, ↑↓ history.
+
+## 🏗️ How it works
+
+```mermaid
+flowchart TD
+    CLI["⌨️ CLI / TUI"] --> Agent["🤖 Agent loop<br/>tools · memory · checkpoints"]
+    GW["🎛️ Gateway server"] --> Router
+    Agent --> Router["⚡ Router engine<br/>priority · failover · circuit breaker · token saver"]
+    Router --> P1["🦙 Ollama"]
+    Router --> P2["🆓 Free-tier clouds"]
+    Router --> P3["☁️ OpenAI-compatible"]
+    Agent --> MCP["🔌 MCP servers + plugins"]
 ```
 
-- **CLI** -- the streaming TUI (`npx tsx src/index.ts`) plus the one-shot runner. It holds your tools, memory, sessions, and skills.
-- **Router** (`src/router-engine.ts`) -- keeps a priority-ordered list of providers, runs a circuit breaker, and fails over automatically when one degrades. API keys live in the `KeyManager` (`src/keys.ts`).
-- **Providers** -- local Ollama, OpenRouter free-tier, and any OpenAI-compatible endpoint. Each is wrapped behind one interface so the router never cares which one is speaking.
+Zero runtime dependencies. TypeScript, Node 20+. Keys, memory, sessions never leave your machine.
 
-## Combos
+## ❓ FAQ
 
-Combos are named groups of providers/models that you create once and switch between in a single step -- no more juggling `/provider` and `/model` separately. Combos persist to `~/.aether/combos.json`.
+<details>
+<summary><b>Is it really free?</b></summary>
 
-Two built-ins ship with every install:
+Aether is free and open source. Local Ollama is unlimited on your hardware. Cloud free tiers have their own limits — Aether fails over between them so you rarely notice.
 
-- `local` -- Ollama only (priority 1, truly unlimited, no key)
-- `cloud` -- every enabled cloud provider
+</details>
 
-```text
-# Create a fast combo: Ollama + Groq
-npx tsx src/index.ts /combo create fast ollama-local groq
+<details>
+<summary><b>Where do my API keys go?</b></summary>
 
-# Select it (sets the active provider + model in one step)
-npx tsx src/index.ts /combo select fast
+Only `~/.aether/keys.json` on your machine. No backend, no phone-home. Each connection uses the provider's official key page.
 
-# List all combos
-npx tsx src/index.ts /combo list
+</details>
 
-# Delete a custom combo
-npx tsx src/index.ts /combo delete fast
-```
+<details>
+<summary><b>Can other tools use Aether as backend?</b></summary>
 
-Combos are unique to Aether: they let you define a "mode" once -- `fast`, `cheap`, `max-quality`, `local-only` -- and flip between them instantly.
+Yes — the Gateway speaks OpenAI and Anthropic protocols at `http://localhost:31415`, with failover included.
 
-## The Providers
+</details>
 
-Aether is **one repo, two tools**. The same routing engine powers the CLI agent and an HTTP server, so you can embed Aether into any app, gateway, or proxy.
+<details>
+<summary><b>No provider available?</b></summary>
 
-## Install the Provider Server
+Run `/doctor`, or `aether serve` → dashboard Connect Center. Fastest: `ollama pull qwen2.5-coder:7b` or a free Groq/OpenRouter key.
 
-Run the server and it becomes an OpenAI-compatible API backed by all 17 free providers with automatic failover.
+</details>
 
-```text
-$ npx tsx src/server.ts
-Aether free-model server running at http://localhost:31415
-Endpoints:
-  GET  /health
-  GET  /v1/models
-  POST /v1/chat/completions
-  POST /v1/chat
-  GET  /providers
-  POST /reset-health
-Providers: 17 configured
-```
-
-Set a custom port with `AETHER_PORT=8080 npx tsx src/server.ts`.
-
-| Method & Path | Description |
-|---------------|-------------|
-| `GET /health` | Overall status: provider count and healthy count |
-| `GET /v1/models` | OpenAI-compatible model list across all providers |
-| `GET /providers` | Live health status for every provider |
-| `POST /v1/chat/completions` | OpenAI-compatible chat (streaming + non-streaming) |
-| `POST /v1/chat` | Aether-native chat (includes `provider`, `attempts`) |
-| `POST /reset-health` | Reset the circuit breaker for all providers |
-
-```text
-# Any OpenAI client now talks to Aether:
-$ curl -s http://localhost:31415/v1/models | jq '.data[].id' | head
-llama-3.1-8b-instant
-mistral-small-latest
-deepseek-chat
-```
-
-## Provider List
-
-All 17 providers ship in the registry (`src/providers/registry.ts`). Priority 1 is local Ollama -- truly unlimited and key-free.
-
-| # | Provider | Type | Free | Priority |
-|---|----------|------|------|----------|
-| 1 | **ollama-local** | Ollama | free, unlimited | 1 |
-| 2 | **openrouter-free** | OpenRouter | free tier | 2 |
-| 3 | **groq** | OpenAI-compat | 1M tokens/day | 3 |
-| 4 | **mistral** | OpenAI-compat | free tier | 4 |
-| 5 | **cohere** | OpenAI-compat | free tier | 5 |
-| 6 | **huggingface** | OpenAI-compat | free | 6 |
-| 7 | **fireworks** | OpenAI-compat | free tier | 7 |
-| 8 | **together** | OpenAI-compat | free tier | 8 |
-| 9 | **deepseek** | OpenAI-compat | pay-as-you-go | 9 |
-| 10 | **gemini** | OpenAI-compat | free tier | 10 |
-| 11 | **xai** | OpenAI-compat | free tier | 11 |
-| 12 | **perplexity** | OpenAI-compat | free tier | 12 |
-| 13 | **cerebras** | OpenAI-compat | free tier | 13 |
-| 14 | **nvidia** | OpenAI-compat | free tier | 14 |
-| 15 | **jina** | OpenAI-compat | free | 15 |
-| 16 | **parasail** | OpenAI-compat | free tier | 16 |
-| 17 | **featherless** | OpenAI-compat | free tier | 17 |
-
-Disabled by default (need a custom base URL): `openai-compatible`, `cloudflare`, `voyage`. Enable them by setting a base URL in `~/.aether/config.json`.
-
-## Connect Cloud Providers
-
-Two methods -- env vars for a quick session, `/connect` for permanent keys saved to `~/.aether/keys.json`.
-
-```text
-# Method A: environment variables (temporary, per-session)
-export OPENROUTER_API_KEY="sk-or-..."
-export GROQ_API_KEY="gsk_..."
-npx tsx src/index.ts "ask groq something"
-
-# Method B: /connect command (permanent, saved to ~/.aether/keys.json)
-npx tsx src/index.ts /connect openrouter-free sk-or-...
-npx tsx src/index.ts /connect groq gsk_...
-npx tsx src/index.ts /keys        # list what is connected
-
-# Remove a key
-npx tsx src/index.ts /disconnect groq
-```
-
-Keys are stored locally in `~/.aether/keys.json` and are never uploaded.
-
-## Health & Failover
-
-Aether never blocks on a bad provider. The router (`src/health.ts`) runs a **circuit breaker**:
-
-- Each provider tracks `failures`, `lastCheck`, `circuitOpen`, and `cooldownUntil`.
-- After **3 failures** the circuit opens and the provider is skipped for **60 seconds**.
-- After cooldown the circuit goes half-open: one probe request is allowed. If it succeeds, the circuit closes; if it fails, the cooldown restarts.
-- Requests always try providers in **priority order** and automatically fail over. A single consolidated error is returned only if every enabled provider is down.
-
-```text
-$ npx tsx src/index.ts /providers
-
-  Provider         Status   Failures   Circuit
-  ollama-local     healthy  0          closed
-  openrouter-free  healthy  0          closed
-  groq             warning  3          open (42s left)
-  mistral          healthy  0          closed
-```
-
-Use `/reset-health` (or `POST /reset-health` on the server) to clear the circuit breaker at any time.
-
-## Free API Keys
-
-No credit card required for any of these:
-
-- **OpenRouter** (openrouter.ai) -- free tier, no card, many free models. Sign up in 10 seconds.
-- **Groq** (groq.com) -- 1M tokens/day free, great speed.
-- **HuggingFace** (huggingface.co) -- free inference API, no card.
-- **Cohere** (cohere.ai) -- free tier for `command-r`.
-- **Mistral** (mistral.ai) -- free tier for `mistral-small`.
-- **DeepSeek** (deepseek.com) -- pay-as-you-go, very cheap (not free, but near-zero cost).
-
-Local Ollama needs **no key at all** -- just `ollama serve` running.
-
----
-
-## Wrap-Up
-
-Aether is the CLI that installs like KiloCode and runs like Claude Code, with two unique ideas that no other agent has:
-
-1. **Combos** -- named groups of providers you create and switch between in one step (`/combo`).
-2. **Circuit breaker** -- providers that fail get blacklisted temporarily, so they never block you.
-
-Add in local-first Ollama (priority 1, zero cost), zero-install one-shot mode (`npx tsx src/index.ts "prompt"`), and one repo powering both a CLI and an HTTP server, and you have a free, multi-provider LLM agent (local Ollama has no token limits; cloud free tiers keep their own limits).
-
-[MIT License](LICENSE) -- built by [Hemansubedi10](https://github.com/hemansubedi10).
-
-Full docs: [docs/aether.md](docs/aether.md) | [INSTALL.md](INSTALL.md) | [Report an issue](https://github.com/hemansubedi10/aether/issues)
-
-## Install via npm
+## 🛠️ Development
 
 ```bash
-npm install -g @hemansubedi10/aethercli
-aether
+git clone https://github.com/hemansubedi10/aether
+cd aether && npm install && npm run build && npm test
 ```
 
-The package is published on npm as **`aethercli`**: [npmjs.com/package/aethercli](https://www.npmjs.com/package/aethercli). Both `aether` and `aethercli` commands are installed.
+## 🗺️ Roadmap
 
-## Publishing (maintainer)
+- [ ] OAuth device-flow providers (Copilot / Codex / Gemini CLI style)
+- [ ] Usage & quota graphs in dashboard
+- [ ] Combo strategies: round-robin, cheapest-first
+- [ ] Trusted publishing from GitHub Actions
 
-```bash
-npm login
-npm publish
-```
+## 🤝 Contributing
 
-`prepublishOnly` builds the project and runs the test suite before publishing.
+Issues and PRs welcome. If Aether saved you from a rate limit, a ⭐ helps others find it.
+
+## 📄 License
+
+MIT © [Heman Subedi](https://github.com/hemansubedi10) — BSc Computer Science with AI, Softwarica College, Nepal 🇳🇵
+
+<div align="center">
+
+**Part of the Heman Universe** · [HeMan Vibes](https://github.com/hemansubedi10/HeMan-_Vibes-Release) 🎵 · Aura Rust 🌀 · Aether ⚡
+
+</div>
