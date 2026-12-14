@@ -104,7 +104,10 @@ No model, no key — verifies the full agent loop instantly.
 | 🛟 | **Automatic failover** | Provider throws or rate-limits? Router moves to the next. One clear error only if *everything* is down. |
 | 💓 | **Circuit-breaker health** | Per-provider failure tracking with cooldown. `/providers` shows live status. |
 | 🤖 | **Agentic tool loop** | `read_file`, `write_file`, `edit_file`, `list_dir`, `bash`, `glob`, `grep`, `web_search`, `vision`, `git`. |
-| 🎛️ | **Provider dashboard + gateway** | Manage all providers/keys/models/combos/usage at `localhost:31415/dashboard`; one local endpoint, OpenAI **and** Anthropic compatible. |
+| 🎛️ | **Gateway console + one endpoint** | 9-view dashboard (Overview routing chain, Providers, **Free Tiers**, Models, Combos, Usage, Gateway, Activity, Settings) at `localhost:31415/dashboard`; OpenAI **and** Anthropic compatible. |
+| 🔀 | **Combos + 8 strategies** | priority · round-robin · free-first · cheapest · fastest · least-used · last-known-good · random. Use `combo:<name>` as the model anywhere. |
+| ✦ | **Free tiers, honestly** | 33 providers, 15 with free access. Recorded usage is real; remaining quota is shown as *unknown*, never invented. |
+| 🔔 | **Update popup** | New version on npm? The CLI tells you on open (cached, silent offline). `aether update` anytime. |
 | 🔌 | **Plugins + MCP** | `.mjs` plugins in `~/.aether/plugins/`; any MCP server via `~/.aether/mcp.json`. |
 | ⌨️ | **Claude/agy-style CLI** | `/` palette, `@file` mentions, `!shell`, history, status footer. |
 | 🧠 | **Persistent memory** | Remembers you across sessions, locally. |
@@ -138,7 +141,21 @@ curl http://localhost:31415/v1/messages \
   -d '{"model":"auto","max_tokens":256,"messages":[{"role":"user","content":"hello"}]}'
 ```
 
-Model `auto` = best available provider, failover included.
+Model `auto` = best available provider, failover included. Virtual models:
+`auto/fast` · `auto/cheap` · `auto/free` · `auto/local` · `auto/balanced` ·
+`combo:<name>` (runs that combo with its routing strategy).
+
+**Connect your coding tool in one command:**
+
+```bash
+aether configure claude --write    # Claude Code → your gateway
+aether configure codex --write     # Codex
+aether configure cursor            # prints steps (Cursor is UI-configured)
+# also: cline · continue · opencode · aider · openai · anthropic
+```
+
+Compression per request: header `x-aether-compression: off|lite|standard|aggressive`
+(or `AETHER_COMPRESSION`). Opt-in response cache: `x-aether-cache: 1`.
 
 ## 🔌 Plugins + MCP
 
@@ -198,18 +215,20 @@ Type `/` in the TUI for the live palette. Highlights:
 
 | Command | Does |
 |---|---|
-| `/help` | All 27 commands |
+| `/help` | All commands (grouped) |
 | `/model` · `/provider` · `/providers` | Switch + live health |
 | `/connect` · `/keys` | Free providers, key management |
 | `/mode` | Plan ↔ Yolo |
 | `/compact` · `/clear` | Context control |
 | `/tools` · `/plugins` | Everything the agent can call |
 | `/doctor` | Diagnose your setup |
-| `/cost` · `/stats` | Tokens, cost, usage |
+| `/cost` · `/stats` · `/context` · `/diff` | Tokens, cost, context usage, git diff |
+| `/combo` | Combos + routing strategies |
+| `/update` | Check npm for a newer Aether |
 | `/arena` | Blind model A/B, Elo |
 | `/init` | Scaffold project config |
 
-Plus `@file` mentions, `!shell` inline, ↑↓ history.
+Plus `@file` mentions, `!shell` inline, ↑↓ history, `?` shortcuts panel, and **Shift+Tab** to cycle mode (normal → plan read-only → yolo).
 
 ## 🏗️ How it works
 
