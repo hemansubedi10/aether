@@ -7,3 +7,6 @@
 - Provider first-byte timeout 120s -> 45s; sane default Ollama models (qwen2.5-coder:7b first).
 - CLI/server bins get shebangs; `npm test` added (5 tests: router, keyless skip, circuit breaker, CLI, one-shot).
 - README install instructions corrected to commands that actually work.
+
+## 1.2.0 - 2026-12-14
+- Aether Gateway: dashboard at /dashboard (connect providers, health, models, test chat), OpenAI /v1 + Anthropic /v1/messages, auto model, token-saver tool-result compression, `aether serve`.
