@@ -218,6 +218,12 @@ function getHelpText() {
 }
 
 function isMainModule() {
+  // npm bin symlink: argv[1] is .../bin/aether -> dist/index.js
+  try {
+    const fs = require("node:fs");
+    const real = fs.realpathSync(process.argv[1] ?? "");
+    if (real.endsWith("dist/index.js") || real.endsWith("dist\\index.js")) return true;
+  } catch {}
   // Robust across tsx/Node and Windows path formatting. The compiled bin is
   // dist/index.js; tsx may also hand us src/index.ts directly.
   const self = import.meta.url.replace(/\/$/g, "");
