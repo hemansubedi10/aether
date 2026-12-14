@@ -22,7 +22,9 @@ code{background:rgba(0,0,0,.4);padding:2px 7px;border-radius:7px;word-break:brea
 <p>Endpoint: <code id="endpoint"></code> &nbsp; Model: <code>auto</code></p>
 <div class="grid">
 <section class="card"><h3>Providers</h3><div id="providers" class="mut">Loading…</div></section>
-<section class="card"><h3>Connect a provider</h3>
+<section class="card"><h3>Connect center — one Gmail, every free provider</h3>
+<p class="mut">Providers do not allow one app to log your Gmail into other services for you (each needs your own consent on its official page). Aether makes it one-click: open the official free-key page, sign in with your Gmail there, paste the key once here — connected forever, auto-failover included.</p>
+<div id="signup"></div>
 <select id="provider"></select>
 <input id="key" type="password" placeholder="Paste API key (stored only on this machine)">
 <button id="connect">Connect</button><p class="mut" id="connectMsg">Ollama needs no key: <code>ollama pull qwen2.5-coder:7b</code></p></section>
@@ -55,5 +57,8 @@ $('send').onclick=async()=>{
  const r=await fetch('/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'auto',messages:[{role:'user',content:$('prompt').value}]})});
  const d=await r.json();$('out').textContent=d.choices?.[0]?.message?.content||JSON.stringify(d,null,2);
 };
+fetch('/api/catalog').then(r=>r.json()).then(c=>{
+ $('signup').innerHTML=c.providers.filter(p=>p.signup).map(p=>'<p><a href="'+p.signup+'" target="_blank" rel="noopener"><button type="button">Get free key: '+p.name+'</button></a></p>').join('');
+});
 load();
 </script></body></html>`;
