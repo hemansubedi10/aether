@@ -67,3 +67,25 @@ test("gateway dashboard, status and Anthropic format", async () => {
   const big = [{ role: "tool", content: "x\n".repeat(5000) }];
   assert.ok(compressToolResults(big)[0].content.length < 7000);
 });
+
+test("MCP client connects a stdio server and calls its tool", async () => {
+  const { loadMcpServers } = await import("../dist/mcp.js");
+  const { ToolRegistry } = await import("../dist/tools/registry.js");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aether-mcp-"));
+  const serverFile = path.join(dir, "fake-mcp.mjs");
+  fs.writeFileSync(serverFile, `
+import readline from "node:readline";
+const rl = readline.createInterface({ input: process.stdin });
+rl.on("line", (line) => {
+  const msg = JSON.parse(line);
+  if (msg.method === "initialize") reply(msg.id, { protocolVersion: "2024-11-05", capabilities: {}, serverInfo: { name: "fake", version: "1" } });
+  else if (msg.method === "tools/list") reply(msg.id, { tools: [{ name: "echo", description: "Echo text", inputSchema: { type: "object", properties: { text: { type: "string" } }, required: ["text"] } }] });
+  else if (msg.method === "tools/call") reply(msg.id, { content: [{ type: "text", text: "echo:" + msg.params.arguments.text }] });
+  function reply(id, result) { process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id, result }) + "\\n"); }
+});
+`);
+  const registry = new ToolRegistry();
+  const loaded = await loadMcpServers(registry, { fake: { command: "node", args: [serverFile] } });
+  assert.match(loaded[0], /fake \(1 tools\)/);
+  assert.equal(await registry.executeTool("mcp__fake__echo", { text: "hi" }), "echo:hi");
+});
