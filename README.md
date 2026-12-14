@@ -49,7 +49,7 @@ Aether installs like KiloCode and runs like Claude Code. One line, no setup beyo
 
 | Flag | Description |
 |------|-------------|
-| `-v`, `--version` | Print the version (`aether-ai 1.2.0`) and exit |
+| `-v`, `--version` | Print the version (`aether-ai 1.3.0`) and exit |
 | `-h`, `--help` | Print the help text (same as `/help`) and exit |
 | `--plan` | Start in plan mode (step-by-step approval) |
 | `--yolo` | Start in yolo mode (autonomous execution) |
@@ -57,7 +57,7 @@ Aether installs like KiloCode and runs like Claude Code. One line, no setup beyo
 
 ```text
 $ aether-ai --version
-aether-ai 1.2.0
+aether-ai 1.3.0
 
 $ aether-ai --help
 Aether - the free, unlimited, multi-provider LLM CLI
@@ -217,6 +217,30 @@ model list, test chat, copy-paste endpoints for Claude Code / Codex / Cursor /
 Cline / OpenCode. Routing: local/free first, then connected providers by
 priority, automatic failover + circuit breaker, token-saver compression of
 long tool results before they reach the model.
+
+## Plugins + MCP (like Claude Code)
+
+Two ways to give Aether new tools:
+
+1. **Aether plugins** - drop a `.mjs` file in `~/.aether/plugins/` exporting
+   `{ name, tools: [{ def, execute }] }`. Tools join the agent loop.
+2. **MCP servers** - the same Model Context Protocol standard Claude Code
+   uses. Create `~/.aether/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "filesystem": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "C:\\Users\\you\\Documents"]
+    }
+  }
+}
+```
+
+Every MCP tool appears in the agent as `mcp__<server>__<tool>`. Only add
+plugins/servers you trust: they run with your permissions.
+
 
 ## How It Works
 
