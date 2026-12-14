@@ -9,7 +9,7 @@
 [![Node version](https://img.shields.io/node/v?style=for-the-badge&color=yellow)](https://nodejs.org)
 [![License](https://img.shields.io/github/license/hemansubedi10/aether?style=for-the-badge&color=orange)](https://github.com/hemansubedi10/aether/blob/main/LICENSE)
 
-**The free, unlimited, multi-provider LLM CLI -- install like KiloCode, run like Claude Code.**
+**The free, multi-provider LLM CLI -- install like KiloCode, run like Claude Code.** Local Ollama is unlimited on your own machine; cloud free tiers have their own limits, and Aether fails over between providers when one is exhausted.
 
 <p align="center"><img src="assets/aether-router.svg" alt="Multi-provider routing with automatic failover" width="100%"></p>
 
@@ -49,7 +49,7 @@ Aether installs like KiloCode and runs like Claude Code. One line, no setup beyo
 
 | Flag | Description |
 |------|-------------|
-| `-v`, `--version` | Print the version (`aether-ai 1.0.0`) and exit |
+| `-v`, `--version` | Print the version (`aether-ai 1.1.0`) and exit |
 | `-h`, `--help` | Print the help text (same as `/help`) and exit |
 | `--plan` | Start in plan mode (step-by-step approval) |
 | `--yolo` | Start in yolo mode (autonomous execution) |
@@ -57,7 +57,7 @@ Aether installs like KiloCode and runs like Claude Code. One line, no setup beyo
 
 ```text
 $ aether-ai --version
-aether-ai 1.0.0
+aether-ai 1.1.0
 
 $ aether-ai --help
 Aether - the free, unlimited, multi-provider LLM CLI
@@ -77,9 +77,10 @@ Flags are parsed from `process.argv` before the remaining args are treated as th
 
 | Platform | Command |
 |----------|---------|
-| Windows | `irm install.ps1 | iex` |
-| macOS / Linux | `curl -fsSL install.sh | bash` |
-| Manual | `git clone https://github.com/hemansubedi10/aether && cd aether && npx tsx src/index.ts` |
+| Manual (all platforms) | `git clone https://github.com/hemansubedi10/aether && cd aether && npm install && npm run build && node dist/index.js --help` |
+| Test offline, no model/key | `AETHER_MOCK=1 node dist/index.js "hello"` |
+| Local model (free, private) | Install Ollama, then `ollama pull qwen2.5-coder:7b` and run `node dist/index.js "hello"` |
+| Free cloud key | `OPENROUTER_API_KEY=<key> node dist/index.js "hello"` (or `/connect openrouter-free <key>` in the TUI) |
 
 The installers drop `aether` and `aether-server` on your `PATH`, install dependencies, and verify Node.js 20+.
 
