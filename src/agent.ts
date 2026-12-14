@@ -1,5 +1,7 @@
 import type { Router } from "./router.js";
 import { ToolRegistry } from "./tools/registry.js";
+import { loadPlugins } from "./plugins.js";
+import { loadMcpServers } from "./mcp.js";
 import type { ChatChunk, Message, ToolCall } from "./types.js";
 import type { Memory } from "./memory.js";
 import type { ModeManager } from "./modes.js";
@@ -93,7 +95,13 @@ export class Agent {
     return this.modeManager.allowedTools();
   }
 
+  private pluginsLoaded = false;
   async *run(userMessage: string, history: Message[]): AsyncGenerator<ChatChunk, void> {
+    if (!this.pluginsLoaded) {
+      this.pluginsLoaded = true;
+      await loadPlugins(this.registry);
+      await loadMcpServers(this.registry);
+    }
     const systemMsg: Message = { role: "system", content: this.systemPrompt };
     this.lastMessages = [systemMsg, ...history, { role: "user", content: userMessage }];
 
