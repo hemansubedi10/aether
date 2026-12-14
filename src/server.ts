@@ -20,7 +20,10 @@ import { DASHBOARD_HTML } from "./dashboard.js";
 import { PROVIDER_REGISTRY } from "./providers/registry.js";
 import { createProvider } from "./providers/index.js";
 import { ENV_MAP } from "./keys.js";
-import { ComboManager } from "./combos.js";
+import { ComboManager, ROUTING_STRATEGIES, isRoutingStrategy, resolveCombo } from "./combos.js";
+import { providerFreeAccess, FREE_ACCESS_LABEL } from "./providers/registry.js";
+import { generateToolConfig, TOOL_NAMES } from "./toolconfig.js";
+import { isCompressionLevel } from "./tokensaver.js";
 import { CostTracker } from "./cost.js";
 
 export interface ServerOptions {
@@ -78,6 +81,18 @@ const DISPLAY_NAMES: Record<string, string> = {
   jina: "Jina AI",
   parasail: "Parasail",
   featherless: "Featherless",
+  "github-models": "GitHub Models",
+  siliconflow: "SiliconFlow",
+  glm: "GLM (Zhipu)",
+  dashscope: "Qwen (DashScope)",
+  sambanova: "SambaNova",
+  novita: "Novita AI",
+  moonshot: "Moonshot Kimi",
+  minimax: "MiniMax",
+  stepfun: "StepFun",
+  lmstudio: "LM Studio (local)",
+  llamacpp: "llama.cpp (local)",
+  vllm: "vLLM (local)",
 };
 
 function readVersion(): string | null {
@@ -158,12 +173,18 @@ async function writeSSEStream(
   return { usage, sawError };
 }
 
+export const AUTO_VARIANTS = ["auto", "auto/fast", "auto/cheap", "auto/free", "auto/local", "auto/balanced"];
+
 function modelsToList(models: Record<string, string[]>) {
   const data: { id: string; object: string; owned_by?: string }[] = [];
   for (const [provider, list] of Object.entries(models)) {
     for (const id of list) data.push({ id, object: "model", owned_by: provider });
   }
-  return { object: "list", data: [{ id: "auto", object: "model", owned_by: "aether" }, ...data] };
+  const combos = ComboManager.instance().list().map((c) => ({
+    id: `combo:${c.name}`, object: "model", owned_by: "aether-combo",
+  }));
+  const autos = AUTO_VARIANTS.map((id) => ({ id, object: "model", owned_by: "aether" }));
+  return { object: "list", data: [...autos, ...combos, ...data] };
 }
 
 // ---------------------------------------------------------------------------
@@ -186,6 +207,7 @@ interface CatalogEntry {
   requiresKeyOverride?: boolean;
   signupUrl?: string;
   notes?: string;
+  freeAccess: string;
 }
 
 function catalogEntries(engine: RouterEngine): CatalogEntry[] {
@@ -206,6 +228,7 @@ function catalogEntries(engine: RouterEngine): CatalogEntry[] {
       requiresKeyOverride: p.requiresKey,
       signupUrl: p.signupUrl,
       notes: p.notes,
+      freeAccess: providerFreeAccess(p),
     };
   });
   for (const cfg of engine.configs_) {
@@ -214,6 +237,7 @@ function catalogEntries(engine: RouterEngine): CatalogEntry[] {
         name: cfg.name, type: cfg.type, baseURL: cfg.baseURL, models: cfg.models,
         priority: cfg.priority, enabled: cfg.enabled, maxRetries: cfg.maxRetries,
         timeoutMs: cfg.timeoutMs, inActiveRouting: true, kind: "chat",
+        freeAccess: cfg.type === "mock" || cfg.type === "ollama" ? "local" : "unknown",
       });
     }
   }
@@ -339,7 +363,7 @@ export function createServer(opts: ServerOptions = {}): http.Server {
     lastProbeAt = now;
   }
 
-  function providerView(entry: CatalogEntry) {
+  function providerView(entry: CatalogEntry, usageByProvider?: Map<string, any>) {
     const k = keyInfo(engine, entry);
     const routable = isRoutable(engine, entry);
     const health = healthCache.get(entry.name);
@@ -370,6 +394,21 @@ export function createServer(opts: ServerOptions = {}): http.Server {
       // probe actually succeeded, not merely that a key exists.
       connected: healthy === true,
       kind: entry.kind,
+      freeAccess: entry.freeAccess,
+      freeAccessLabel: FREE_ACCESS_LABEL[entry.freeAccess as keyof typeof FREE_ACCESS_LABEL] ?? entry.freeAccess,
+      usage: (() => {
+        const u = usageByProvider?.get(entry.name);
+        return {
+          requests: u?.requests ?? 0,
+          inputTokens: u?.inputTokens ?? 0,
+          outputTokens: u?.outputTokens ?? 0,
+          costUsd: u?.cost ?? 0,
+          lastUsedAt: u?.lastUsedAt ?? null,
+          // Providers do not report remaining quota to Aether; never invent it.
+          quotaKnown: false,
+          quotaRemaining: null as number | null,
+        };
+      })(),
       notes: entry.notes ?? null,
       signupUrl: entry.signupUrl ?? SIGNUP_URLS[entry.name] ?? null,
     };
@@ -404,8 +443,19 @@ export function createServer(opts: ServerOptions = {}): http.Server {
       }),
       { requests: 0, inputTokens: 0, outputTokens: 0, costUsd: 0 }
     );
+    const byProviderMap = new Map<string, any>();
+    for (const r of records) {
+      const agg = byProviderMap.get(r.provider) ?? {
+        provider: r.provider, requests: 0, inputTokens: 0, outputTokens: 0, cost: 0, lastUsedAt: null,
+      };
+      agg.requests += r.requests; agg.inputTokens += r.inputTokens;
+      agg.outputTokens += r.outputTokens; agg.cost += r.cost;
+      if (r.lastUsedAt && (!agg.lastUsedAt || r.lastUsedAt > agg.lastUsedAt)) agg.lastUsedAt = r.lastUsedAt;
+      byProviderMap.set(r.provider, agg);
+    }
     return {
       records,
+      byProvider: [...byProviderMap.values()].sort((a, b) => b.requests - a.requests),
       totals,
       note: "Recorded from gateway and CLI requests on this machine. Cost is an estimate from built-in per-token prices (free/local providers are priced at $0); it is not a bill from any provider.",
     };
@@ -430,8 +480,9 @@ export function createServer(opts: ServerOptions = {}): http.Server {
 
   async function statusPayload(req: http.IncomingMessage, forceProbe = false) {
     await probeHealth(forceProbe);
-    const views = catalogEntries(engine).map(providerView);
     const usage = usageView();
+    const usageMap = new Map(usage.byProvider.map((u: any) => [u.provider, u]));
+    const views = catalogEntries(engine).map((e) => providerView(e, usageMap));
     const host = req.headers.host ?? "localhost";
     const activeComboName = effectiveActiveCombo();
     return {
@@ -458,6 +509,16 @@ export function createServer(opts: ServerOptions = {}): http.Server {
       usage: { requests: usage.totals.requests, totalCostUsd: usage.totals.costUsd },
       activeCombo: activeComboName,
       activeModel: engine.activeModel ?? null,
+      routing: engine.getRoutingInfo(),
+      strategies: ROUTING_STRATEGIES,
+      combos: ComboManager.instance().list().map((c) => ({
+        name: c.name, strategy: c.strategy, providers: c.providers.length, default: Boolean(c.default),
+      })),
+      freeTiers: {
+        freeProviders: views.filter((v) => ["local", "free", "free-credits"].includes(v.freeAccess)).length,
+        connectedFree: views.filter((v) => ["local", "free", "free-credits"].includes(v.freeAccess) && (v.keyConfigured || !v.requiresKey) && v.enabled).length,
+        note: "Counts are from the Aether catalog on this machine. Remaining quota is not reported by providers, so it is shown as unknown, never estimated.",
+      },
     };
   }
 
@@ -474,6 +535,50 @@ export function createServer(opts: ServerOptions = {}): http.Server {
       ? activeComboOverride
       : ComboManager.instance().getActive()?.name ?? null;
   }
+
+  /** Resolve a requested model id into router options:
+   *  auto / auto/fast|cheap|free|local|balanced, combo:<name> or a bare
+   *  combo name, or a plain model id. Previously the gateway ignored the
+   *  model field entirely. */
+  function routeOptsForModel(model: unknown, req?: http.IncomingMessage): any {
+    const compressionHeader = req?.headers["x-aether-compression"];
+    const compression = isCompressionLevel(compressionHeader) ? compressionHeader : undefined;
+    const m = typeof model === "string" ? model.trim() : "";
+    const base: any = compression ? { compression } : {};
+    if (!m || m === "auto") return base;
+    if (m === "auto/fast") return { ...base, strategy: "fastest" };
+    if (m === "auto/cheap") return { ...base, strategy: "cheapest" };
+    if (m === "auto/free") return { ...base, strategy: "free-first" };
+    if (m === "auto/balanced") return { ...base, strategy: "round-robin", comboName: "auto" };
+    if (m === "auto/local") {
+      const locals = catalogEntries(engine)
+        .filter((e) => e.freeAccess === "local" && e.enabled && e.kind === "chat")
+        .map((e) => e.name);
+      return { ...base, providers: locals.length ? locals : ["ollama-local"], strategy: "priority" };
+    }
+    const comboName = m.startsWith("combo:") ? m.slice(6) : m;
+    const combo = ComboManager.instance().get(comboName);
+    if (combo) {
+      const resolved = resolveCombo(combo, (n) => engine.keys.has(n));
+      const providerModels: Record<string, string> = {};
+      for (const rp of resolved.providers) if (rp.known && rp.model) providerModels[rp.name] = rp.model;
+      const providers = resolved.providers.filter((rp) => rp.known).map((rp) => rp.name);
+      // Mock mode only: keep the labeled offline mock reachable through
+      // combos so routing/strategies are demonstrable with no keys.
+      if (process.env.AETHER_MOCK === "1" && !providers.includes("aether-mock")) providers.push("aether-mock");
+      return {
+        ...base,
+        providers,
+        providerModels,
+        strategy: combo.strategy,
+        comboName: combo.name,
+      };
+    }
+    return { ...base, model: m };
+  }
+
+  // Opt-in response cache (x-aether-cache: 1), 60s, non-streaming only.
+  const responseCache = new Map<string, { at: number; body: any }>();
 
   // engine.setKey only accepts providers in the active routing set; a key for
   // a catalog provider excluded by the selected combo is saved directly to
@@ -574,12 +679,12 @@ export function createServer(opts: ServerOptions = {}): http.Server {
 
       if (method === "GET" && pathname === "/api/providers") {
         await probeHealth(url.searchParams.get("refresh") === "1");
-        const views = catalogEntries(engine).map(providerView);
+        const views = catalogEntries(engine).map((e) => providerView(e));
         return sendJson(res, 200, { providers: views, summary: summary(views) });
       }
 
       if (method === "GET" && pathname === "/api/catalog") {
-        const views = catalogEntries(engine).map(providerView);
+        const views = catalogEntries(engine).map((e) => providerView(e));
         return sendJson(res, 200, {
           providers: views.map((v) => ({
             name: v.name, type: v.type, signup: v.signupUrl,
@@ -587,6 +692,45 @@ export function createServer(opts: ServerOptions = {}): http.Server {
             healthy: v.healthy, connected: v.connected,
           })),
         });
+      }
+
+      if (method === "GET" && pathname === "/api/free-tiers") {
+        await probeHealth(url.searchParams.get("refresh") === "1");
+        const usage = usageView();
+        const usageMap = new Map(usage.byProvider.map((u: any) => [u.provider, u]));
+        const views = catalogEntries(engine).map((e) => providerView(e, usageMap));
+        const free = views.filter((v) => ["local", "free", "free-credits"].includes(v.freeAccess));
+        return sendJson(res, 200, {
+          providers: free,
+          summary: {
+            catalogFree: free.length,
+            connected: free.filter((v) => v.enabled && (v.keyConfigured || !v.requiresKey)).length,
+            routable: free.filter((v) => v.routable).length,
+            healthy: free.filter((v) => v.healthy === true).length,
+            recordedRequests: free.reduce((n, v) => n + v.usage.requests, 0),
+            recordedTokens: free.reduce((n, v) => n + v.usage.inputTokens + v.usage.outputTokens, 0),
+          },
+          note: "Free-access classes are Aether catalog labels (local / free tier / free credits). Usage is recorded locally. Providers do not report remaining quota to Aether, so remaining is unknown — never estimated or invented.",
+        });
+      }
+
+      if (method === "GET" && pathname === "/api/tool-configs") {
+        const host = req.headers.host ?? "localhost:31415";
+        const model = url.searchParams.get("model") ?? "auto";
+        return sendJson(res, 200, {
+          tools: TOOL_NAMES.map((tool) => generateToolConfig(tool, { baseUrl: `http://${host}`, model })),
+        });
+      }
+      const toolConfigMatch = pathname.match(/^\/api\/tool-configs\/([^/]+)$/);
+      if (method === "GET" && toolConfigMatch) {
+        const tool = decodeURIComponent(toolConfigMatch[1]).toLowerCase();
+        if (!(TOOL_NAMES as readonly string[]).includes(tool)) {
+          throw new HttpError(404, `Unknown tool: ${tool}. Known: ${TOOL_NAMES.join(", ")}`, "not_found_error");
+        }
+        const host = req.headers.host ?? "localhost:31415";
+        return sendJson(res, 200, generateToolConfig(tool, {
+          baseUrl: `http://${host}`, model: url.searchParams.get("model") ?? "auto",
+        }));
       }
 
       const providerMatch = pathname.match(/^\/api\/providers\/([^/]+)\/(key|test)$/);
@@ -709,7 +853,7 @@ export function createServer(opts: ServerOptions = {}): http.Server {
       }
 
       if (method === "GET" && pathname === "/api/models") {
-        const views = catalogEntries(engine).map(providerView);
+        const views = catalogEntries(engine).map((e) => providerView(e));
         const live = url.searchParams.get("live") === "1";
         let liveByProvider: Record<string, string[]> | null = null;
         let liveError: string | null = null;
@@ -748,6 +892,7 @@ export function createServer(opts: ServerOptions = {}): http.Server {
         const mgr = ComboManager.instance();
         return sendJson(res, 200, {
           combos: mgr.list(), active: effectiveActiveCombo(),
+          strategies: ROUTING_STRATEGIES,
           note: "Selecting a combo rebuilds the gateway routing set from that combo's providers. Restore full catalog routing from the Combos page or POST /api/routing/reset.",
         });
       }
@@ -785,9 +930,12 @@ export function createServer(opts: ServerOptions = {}): http.Server {
             .filter((m): m is string => Boolean(m));
         }
         const description = typeof body?.description === "string" ? body.description.slice(0, 200) : undefined;
-        const combo = mgr.create(name, { description, providers, models });
+        if (body?.strategy !== undefined && !isRoutingStrategy(body.strategy)) {
+          throw new HttpError(400, `strategy must be one of: ${ROUTING_STRATEGIES.map((s) => s.id).join(", ")}`);
+        }
+        const combo = mgr.create(name, { description, providers, models, strategy: body?.strategy });
         if (!combo) throw new HttpError(409, `Could not create combo "${name}"`, "conflict");
-        logActivity("combo.created", true, `Combo "${name}" created with ${providers.length} provider(s)`);
+        logActivity("combo.created", true, `Combo "${name}" created (${combo.strategy}) with ${providers.length} provider(s)`);
         return sendJson(res, 201, { ok: true, combo, message: `Combo "${name}" created.` });
       }
       const comboMatch = pathname.match(/^\/api\/combos\/([^/]+)(\/select)?$/);
@@ -859,7 +1007,7 @@ export function createServer(opts: ServerOptions = {}): http.Server {
 
       if (method === "GET" && pathname === "/api/settings") {
         const fileConfig = readFileConfig();
-        const views = catalogEntries(engine).map(providerView);
+        const views = catalogEntries(engine).map((e) => providerView(e));
         return sendJson(res, 200, {
           paths: aetherPaths(),
           defaultModel: fileConfig.defaultModel,
@@ -909,7 +1057,7 @@ export function createServer(opts: ServerOptions = {}): http.Server {
         if (!msgs.length) return sendJson(res, 400, { error: { type: "invalid_request_error", message: "messages array is required" } });
         const started = Date.now();
         try {
-          const result = await engine.chat([...system, ...msgs], [], { maxTokens: body?.max_tokens });
+          const result = await engine.chat([...system, ...msgs], [], { maxTokens: body?.max_tokens, ...routeOptsForModel(body?.model, req) });
           recordUsage(result.provider, result.model, result.usage);
           logActivity("chat.anthropic", true, `Anthropic-format chat answered by ${result.provider}`,
             { provider: result.provider, model: result.model, latencyMs: Date.now() - started });
@@ -928,7 +1076,7 @@ export function createServer(opts: ServerOptions = {}): http.Server {
 
       if (method === "GET" && pathname === "/health") {
         await probeHealth(url.searchParams.get("refresh") === "1");
-        const views = catalogEntries(engine).map(providerView);
+        const views = catalogEntries(engine).map((e) => providerView(e));
         const s = summary(views);
         return sendJson(res, 200, {
           status: "ok",
@@ -973,6 +1121,7 @@ export function createServer(opts: ServerOptions = {}): http.Server {
         const chatOpts = {
           temperature: typeof temperature === "number" ? temperature : undefined,
           maxTokens: typeof max_tokens === "number" ? max_tokens : undefined,
+          ...routeOptsForModel(model, req),
         };
         const started = Date.now();
         if (stream) {
@@ -991,13 +1140,22 @@ export function createServer(opts: ServerOptions = {}): http.Server {
           void usage;
           return;
         }
+        const cacheKey = req.headers["x-aether-cache"] === "1"
+          ? JSON.stringify({ model: model ?? "auto", messages, temperature }) : null;
+        if (cacheKey) {
+          const hit = responseCache.get(cacheKey);
+          if (hit && Date.now() - hit.at < 60_000) {
+            logActivity("chat.cache", true, "Served from opt-in response cache (60s TTL)", { model: typeof model === "string" ? model : "auto" });
+            return sendJson(res, 200, { ...hit.body, _aether: { ...(hit.body._aether ?? {}), cached: true } });
+          }
+        }
         try {
           const result = await engine.chat(messages, tools ?? [], chatOpts);
           recordUsage(result.provider, result.model, result.usage);
           logActivity("chat.openai", true, `Chat answered by ${result.provider} (${result.attempts.length} attempt(s))`,
             { provider: result.provider, model: result.model, latencyMs: Date.now() - started });
           const chosenModel = model || result.model;
-          return sendJson(res, 200, {
+          const responseBody = {
             id: `chatcmpl-${Date.now()}`,
             object: "chat.completion",
             created: Math.floor(Date.now() / 1000),
@@ -1020,8 +1178,10 @@ export function createServer(opts: ServerOptions = {}): http.Server {
               },
             ],
             usage: result.usage ?? { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
-            _aether: { attempts: result.attempts, provider: result.provider },
-          });
+            _aether: { attempts: result.attempts, provider: result.provider, strategy: (chatOpts as any).strategy ?? engine.activeStrategy, combo: (chatOpts as any).comboName ?? engine.activeCombo ?? null },
+          };
+          if (cacheKey) responseCache.set(cacheKey, { at: Date.now(), body: responseBody });
+          return sendJson(res, 200, responseBody);
         } catch (err) {
           logActivity("chat.openai", false, `Chat failed: ${(err as Error).message}`,
             { model: typeof model === "string" ? model : "auto", latencyMs: Date.now() - started });
@@ -1040,6 +1200,7 @@ export function createServer(opts: ServerOptions = {}): http.Server {
           const result = await engine.chat(messages, tools ?? [], {
             temperature: typeof temperature === "number" ? temperature : undefined,
             maxTokens: typeof max_tokens === "number" ? max_tokens : undefined,
+            ...routeOptsForModel(model, req),
           });
           recordUsage(result.provider, result.model, result.usage);
           logActivity("chat.native", true, `Chat answered by ${result.provider}`,
