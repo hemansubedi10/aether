@@ -19,6 +19,13 @@ Commands:
   /connect <provider> <api_key> - Connect an API key for a provider
   /keys - List which providers have API keys configured
   /disconnect <provider> - Remove an API key
+  /clear - Clear conversation history
+  /compact - Compact history to save tokens
+  /mode <normal|plan|yolo> - Switch permission mode
+  /tools - List agent tools (built-in + plugins + MCP)
+  /plugins - List installed plugins and MCP servers
+  /doctor - Check providers, keys, plugins, MCP
+  /init - Create AETHER.md project instructions
 
 
 === /stats ===
