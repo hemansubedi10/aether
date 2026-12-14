@@ -1,6 +1,6 @@
 # Aether
 
-<p align="center"><img src="assets/aether-banner.svg" alt="Aether Banner" width="100%"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/hemansubedi10/aether/main/assets/aether-banner.svg" alt="Aether Banner" width="100%"></p>
 
 [![GitHub stars](https://img.shields.io/github/stars/hemansubedi10/aether?style=for-the-badge&color=blue)](https://github.com/hemansubedi10/aether)
 [![GitHub forks](https://img.shields.io/github/forks/hemansubedi10/aether?style=for-the-badge&color=green)](https://github.com/hemansubedi10/aether)
@@ -11,7 +11,7 @@
 
 **The free, multi-provider LLM CLI -- install like KiloCode, run like Claude Code.** Local Ollama is unlimited on your own machine; cloud free tiers have their own limits, and Aether fails over between providers when one is exhausted.
 
-<p align="center"><img src="assets/aether-router.svg" alt="Multi-provider routing with automatic failover" width="100%"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/hemansubedi10/aether/main/assets/aether-router.svg" alt="Multi-provider routing with automatic failover" width="100%"></p>
 
 Aether is a Claude Code / Kilo-class AI agent for your terminal. It unifies every model behind one interface -- local Ollama models, OpenRouter free-tier, and any OpenAI-compatible endpoint -- so you can switch models on the fly without changing your workflow. It runs fully local with **zero token limits and zero cost**, tracks provider health with a circuit breaker, and drives real tools (read, write, edit, glob, grep, bash, git, web search, and vision) in an agentic loop. No API keys required to get started.
 
@@ -21,7 +21,7 @@ Aether is a TypeScript CLI agent that turns your terminal into an autonomous cod
 
 ## Features
 
-<p align="center"><img src="assets/aether-arena.svg" alt="Live Model Arena" width="100%"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/hemansubedi10/aether/main/assets/aether-arena.svg" alt="Live Model Arena" width="100%"></p>
 
 | Feature | Description |
 |---------|-------------|
@@ -45,24 +45,24 @@ Aether installs like KiloCode and runs like Claude Code. One line, no setup beyo
 
 ### CLI flags
 
-`aether-ai` understands standard flags before the prompt:
+`aether` understands standard flags before the prompt:
 
 | Flag | Description |
 |------|-------------|
-| `-v`, `--version` | Print the version (`aether-ai 1.3.0`) and exit |
+| `-v`, `--version` | Print the version (`aether 1.4.0`) and exit |
 | `-h`, `--help` | Print the help text (same as `/help`) and exit |
 | `--plan` | Start in plan mode (step-by-step approval) |
 | `--yolo` | Start in yolo mode (autonomous execution) |
 | `--no-stream` | Disable streaming output in one-shot mode |
 
 ```text
-$ aether-ai --version
-aether-ai 1.3.0
+$ aether --version
+aether 1.4.0
 
-$ aether-ai --help
-Aether - the free, unlimited, multi-provider LLM CLI
+$ aether --help
+Aether - the free, multi-provider LLM CLI
 
-Usage: aether-ai [options] [prompt]
+Usage: aether [options] [prompt]
 
 Options:
   -h, --help        Show this help text and exit
@@ -72,11 +72,11 @@ Options:
   --no-stream       Disable streaming output in one-shot mode
 ```
 
-Flags are parsed from `process.argv` before the remaining args are treated as the prompt, so `aether-ai --yolo "fix the tests"` runs the prompt in yolo mode.
+Flags are parsed from `process.argv` before the remaining args are treated as the prompt, so `aether --yolo "fix the tests"` runs the prompt in yolo mode.
 ### Install
 
 ```bash
-npm install -g aethercli
+npm install -g @hemansubedi10/aethercli
 aether
 ```
 
@@ -437,7 +437,7 @@ Aether is the CLI that installs like KiloCode and runs like Claude Code, with tw
 1. **Combos** -- named groups of providers you create and switch between in one step (`/combo`).
 2. **Circuit breaker** -- providers that fail get blacklisted temporarily, so they never block you.
 
-Add in local-first Ollama (priority 1, zero cost), zero-install one-shot mode (`npx tsx src/index.ts "prompt"`), and one repo powering both a CLI and an HTTP server, and you have the free, unlimited, multi-provider LLM agent.
+Add in local-first Ollama (priority 1, zero cost), zero-install one-shot mode (`npx tsx src/index.ts "prompt"`), and one repo powering both a CLI and an HTTP server, and you have a free, multi-provider LLM agent (local Ollama has no token limits; cloud free tiers keep their own limits).
 
 [MIT License](LICENSE) -- built by [Hemansubedi10](https://github.com/hemansubedi10).
 
@@ -446,24 +446,17 @@ Full docs: [docs/aether.md](docs/aether.md) | [INSTALL.md](INSTALL.md) | [Report
 ## Install via npm
 
 ```bash
-npm install -g aether-ai
-aether-ai "your prompt"
+npm install -g @hemansubedi10/aethercli
+aether
 ```
 
-The package is published on npm: [npmjs.com/package/aether-ai](https://www.npmjs.com/package/aether-ai).
+The package is published on npm as **`aethercli`**: [npmjs.com/package/aethercli](https://www.npmjs.com/package/aethercli). Both `aether` and `aethercli` commands are installed.
 
-## Publishing
-
-Aether is published on npm as **`aether-ai`**. New versions are published automatically by a GitHub Actions workflow using npm **Trusted Publishing**. There is no npm token to manage — GitHub Actions authenticates to npm via OpenID Connect.
-
-### Trusted Publishing (OIDC - no token needed)
-
-To release a new version:
+## Publishing (maintainer)
 
 ```bash
-./scripts/release.sh patch   # or minor / major
+npm login
+npm publish
 ```
 
-That script bumps the version, commits, tags (e.g. `v1.0.1`), and pushes. Pushing a `v*` tag triggers the `publish.yml` workflow, which builds and runs `npm publish --access public` with no token.
-
-You can also trigger a publish manually from the Actions tab.
+`prepublishOnly` builds the project and runs the test suite before publishing.
