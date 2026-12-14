@@ -55,3 +55,16 @@ export function compressHistory(
   result.push(...kept);
   return result;
 }
+/** Token saver: shrink long tool results before they reach the model.
+ *  Keeps head+tail, drops duplicate consecutive lines, marks the cut. */
+export function compressToolResults(messages: Message[], maxChars = 6000): Message[] {
+  return messages.map((m) => {
+    if (m.role !== "tool" || typeof m.content !== "string" || m.content.length <= maxChars) return m;
+    const lines = m.content.split("\n").filter((l, i, a) => i === 0 || l !== a[i - 1]);
+    const text = lines.join("\n");
+    if (text.length <= maxChars) return { ...m, content: text };
+    const head = text.slice(0, Math.floor(maxChars * 0.65));
+    const tail = text.slice(-Math.floor(maxChars * 0.3));
+    return { ...m, content: `${head}\n…[aether token-saver cut ${text.length - maxChars} chars]…\n${tail}` };
+  });
+}
