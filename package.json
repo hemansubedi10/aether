@@ -14,7 +14,8 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "dev": "tsx src/index.ts",
-    "test": "npm run build && node --test test/aether.test.mjs"
+    "test": "npm run build && node --test test/aether.test.mjs",
+    "prepublishOnly": "npm run build && npm test"
   },
   "engines": {
     "node": ">=20"
@@ -48,6 +49,7 @@
     "dist",
     "README.md",
     "LICENSE",
-    "INSTALL.md"
+    "INSTALL.md",
+    "CHANGELOG.md"
   ]
 }
