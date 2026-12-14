@@ -1,0 +1,9 @@
+# Changelog
+
+## 1.1.0 - 2026-12-14
+- First run no longer hangs: cloud providers without a connected key are skipped instead of tried one by one (was minutes; now instant, with a clear quick-start message).
+- Added offline mock provider (`AETHER_MOCK=1`) to verify install, agent loop and tools with no model or key.
+- `/providers` and model listing run in parallel over usable providers only.
+- Provider first-byte timeout 120s -> 45s; sane default Ollama models (qwen2.5-coder:7b first).
+- CLI/server bins get shebangs; `npm test` added (5 tests: router, keyless skip, circuit breaker, CLI, one-shot).
+- README install instructions corrected to commands that actually work.
