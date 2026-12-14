@@ -42,7 +42,7 @@ export interface ChatChunk {
 
 export interface ProviderConfig {
   name: string;
-  type: "ollama" | "openrouter" | "openai-compatible";
+  type: "ollama" | "openrouter" | "openai-compatible" | "mock";
   baseURL: string;
   apiKey?: string;
   models: string[];
