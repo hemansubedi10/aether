@@ -242,6 +242,16 @@ Every MCP tool appears in the agent as `mcp__<server>__<tool>`. Only add
 plugins/servers you trust: they run with your permissions.
 
 
+## CLI interface (agy / Claude-style, original Aether)
+
+- Type `/` — slash-command palette filters live, ↑↓ navigate, Tab completes
+- `@file` mention — file content is attached to your prompt
+- `!command` — run a shell command inline
+- ↑↓ input history, status footer (provider · model · cwd · hints)
+- Commands: `/help /model /provider /models /providers /combo /session /arena
+  /cost /stats /skills /connect /keys /clear /compact /mode /tools /plugins
+  /doctor /init /exit`
+
 ## How It Works
 
 Your prompt flows from the CLI, through the Router, and out to whichever provider is best right now.
