@@ -13,3 +13,6 @@
 
 ## 1.2.0 - 2026-12-14
 - Aether Gateway: dashboard at /dashboard (connect providers, health, models, test chat), OpenAI /v1 + Anthropic /v1/messages, auto model, token-saver tool-result compression, `aether serve`.
+
+## 1.4.0 - 2026-12-14
+- agy/Claude-style CLI: slash palette with Tab completion, @file mentions, !shell, input history, status footer; new /clear /compact /mode /tools /plugins /doctor /init commands.
