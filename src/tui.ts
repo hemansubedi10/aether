@@ -1,4 +1,6 @@
 import * as readline from "node:readline";
+import * as fs from "node:fs";
+import { execSync } from "node:child_process";
 import * as os from "node:os";
 import * as path from "node:path";
 import type { ChatChunk, Message } from "./types.js";
@@ -86,6 +88,9 @@ export class TUI {
   private arenaMode = false;
   private lastRenderHeight = 0;
   private resizeTimer: NodeJS.Timeout | null = null;
+  private paletteIndex = 0;
+  private history: string[] = [];
+  private historyIndex = -1;
 
   constructor(opts: {
     agent: Agent;
@@ -305,6 +310,15 @@ export class TUI {
       rendered.push(`${FG.brightYellow}${sp} thinking...${RESET}`);
     }
 
+    // Slash-command palette (agy/Claude-style): typing / filters commands.
+    const palette = this.paletteItems();
+    if (palette.length) {
+      for (let i = 0; i < Math.min(palette.length, 8); i++) {
+        const [name, help] = palette[i];
+        const mark = i === this.paletteIndex ? ">" : " ";
+        rendered.push(`${i === this.paletteIndex ? FG.brightCyan : FG.gray}${mark} /${name}  ${help}${RESET}`);
+      }
+    }
     // Input box.
     rendered.push(`${FG.gray}${"-".repeat(width)}${RESET}`);
     const inputText = this.inputLines.join("\n");
@@ -314,6 +328,8 @@ export class TUI {
       rendered.push(` ${FG.brightCyan}${line}${RESET}`);
     }
     rendered.push(`${FG.brightCyan}> ${RESET}`);
+    const cwd = process.cwd().replace(os.homedir(), "~");
+    rendered.push(`${FG.gray} ${this.router.getActiveProvider() ?? "auto"} · ${this.router.getActiveModel() ?? "auto model"} · ${cwd} · / commands · @file mention · !shell · Tab complete · Ctrl+C clear${RESET}`);
 
     process.stdout.write(CLEAR);
     process.stdout.write(rendered.join("\n"));
@@ -363,11 +379,15 @@ export class TUI {
       return;
     }
     if (s === "\u001b[A") {
-      this.scrollUp(2);
+      if (this.paletteItems().length) { this.paletteIndex = Math.max(0, this.paletteIndex - 1); this.render(); }
+      else if (this.history.length) { this.historyIndex = Math.min(this.history.length - 1, this.historyIndex + 1); this.inputLines = [this.history[this.historyIndex]]; this.render(); }
+      else this.scrollUp(2);
       return;
     }
     if (s === "\u001b[B") {
-      this.scrollDown(2);
+      if (this.paletteItems().length) { this.paletteIndex = Math.min(this.paletteItems().length - 1, this.paletteIndex + 1); this.render(); }
+      else if (this.historyIndex > 0) { this.historyIndex--; this.inputLines = [this.history[this.historyIndex]]; this.render(); }
+      else this.scrollDown(2);
       return;
     }
     if (s === "\u001b[C") {
@@ -397,7 +417,12 @@ export class TUI {
       return;
     }
     if (s === "\t") {
-      this.cycleProvider();
+      const palette = this.paletteItems();
+      if (palette.length) {
+        this.inputLines = ["/" + palette[this.paletteIndex][0] + " "];
+        this.paletteIndex = 0;
+        this.render();
+      } else this.cycleProvider();
       return;
     }
     if (s === "\u001b\r" || s === "\u001b\n") {
@@ -413,6 +438,7 @@ export class TUI {
   }
 
   private insertText(s: string): void {
+    this.paletteIndex = 0;
     const line = this.inputLines[this.inputLines.length - 1] ?? "";
     this.inputLines[this.inputLines.length - 1] = line + s;
     this.inputCursor++;
@@ -449,7 +475,38 @@ export class TUI {
     this.showSystem(`Provider: ${next}`);
   }
 
+  private paletteItems(): [string, string][] {
+    const input = this.inputLines.join("\n");
+    if (!input.startsWith("/") || input.includes(" ")) return [];
+    const q = input.slice(1).toLowerCase();
+    return Object.entries(CommandHandler)
+      .filter(([name]) => name.startsWith(q))
+      .map(([name, h]) => [name, h.help] as [string, string]);
+  }
+
+  private expandMentions(text: string): string {
+    return text.replace(/@([\w./-]+)/g, (whole, rel) => {
+      try {
+        const target = path.resolve(process.cwd(), rel);
+        if (!target.startsWith(process.cwd()) || !fs.statSync(target).isFile()) return whole;
+        const content = fs.readFileSync(target, "utf8").slice(0, 8000);
+        return `${whole}\n<file path="${rel}">\n${content}\n</file>`;
+      } catch { return whole; }
+    });
+  }
+
   private async handleInput(text: string): Promise<void> {
+    this.history.unshift(text); this.historyIndex = -1;
+    if (text.startsWith("!")) {
+      const cmd = text.slice(1).trim();
+      let out = "";
+      try { out = execSync(cmd, { encoding: "utf8", timeout: 30000 }); }
+      catch (e: any) { out = String(e.stdout ?? "") + String(e.stderr ?? e.message); }
+      this.messages.push({ role: "tool", content: `$ ${cmd}\n${out.slice(0, 4000)}` });
+      this.render();
+      return;
+    }
+    text = this.expandMentions(text);
     if (text.startsWith("/")) {
       await this.handleCommand(text);
       return;
@@ -589,7 +646,14 @@ export class TUI {
     }
   }
   private async handleLine(line: string): Promise<void> {
-    const text = line.trim();
+    let text = line.trim();
+    if (text.startsWith("!")) {
+      const cmd = text.slice(1).trim();
+      try { process.stdout.write(execSync(cmd, { encoding: "utf8", timeout: 30000 }) + "\n"); }
+      catch (e: any) { process.stdout.write(String(e.stdout ?? "") + String(e.stderr ?? e.message) + "\n"); }
+      return;
+    }
+    text = this.expandMentions(text);
     if (!text) return;
     if (text.startsWith("/")) {
       await this.handleCommand(text);
