@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0 - 2026-12-14
+- Provider management dashboard rebuilt: sidebar UI with Overview, Providers (connect/test/disconnect all 21 catalog providers), Models, Combos, Usage, Gateway/API, Activity, Settings — every control backed by real `/api/*` endpoints; PORT env honored; binds 127.0.0.1 by default.
+- CLI/TUI fixed and polished: visible typing/paste, coalesced streaming, sequential piped stdin, plain non-TTY output, exit codes, `--raw/--provider/--model`, grouped help, aligned /providers + /doctor tables.
+- Transparent prompt pipeline: intent classification + repo context + plan/verify instruction shown to the user (`--raw` or `AETHER_NO_PIPELINE=1` to disable).
+- Backend managed properly: provider state model (key/healthy/circuit), failover only before content, aggregated errors, 0600 atomic key storage, plan mode truly read-only, tool errors fed back, tool-result display. 29 tests.
+
 ## 1.3.0 - 2026-12-14
 - MCP client: configure servers in `~/.aether/mcp.json` (Claude Code format); their tools join the agent loop as `mcp__<server>__<tool>`. Idle servers never keep the CLI alive. 7 tests passing.
 
