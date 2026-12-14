@@ -53,6 +53,10 @@ export async function createProvider(config: ProviderConfig): Promise<Provider> 
       const { OpenAICompatProvider } = await import("./openai-compat.js");
       return new OpenAICompatProvider(config);
     }
+    case "mock": {
+      const { MockProvider } = await import("./mock.js");
+      return new MockProvider(config);
+    }
     default:
       throw new Error(`Unknown provider type: ${config.type}`);
   }
