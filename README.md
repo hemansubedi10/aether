@@ -75,6 +75,12 @@ Options:
 Flags are parsed from `process.argv` before the remaining args are treated as the prompt, so `aether-ai --yolo "fix the tests"` runs the prompt in yolo mode.
 ### Install
 
+```bash
+npm install -g aethercli
+aether
+```
+
+
 | Platform | Command |
 |----------|---------|
 | Manual (all platforms) | `git clone https://github.com/hemansubedi10/aether && cd aether && npm install && npm run build && node dist/index.js --help` |
