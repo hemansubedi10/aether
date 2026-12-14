@@ -45,3 +45,25 @@ test("CLI one-shot with mock completes fast", () => {
   });
   assert.match(out, /aether-mock/);
 });
+
+test("gateway dashboard, status and Anthropic format", async () => {
+  const { createServer } = await import("../dist/server.js");
+  const { compressToolResults } = await import("../dist/tokensaver.js");
+  const server = createServer();
+  await new Promise((r) => server.listen(0, r));
+  const base = `http://localhost:${server.address().port}`;
+  try {
+    const dash = await (await fetch(base + "/dashboard")).text();
+    assert.match(dash, /All models connected/);
+    const status = await (await fetch(base + "/api/status")).json();
+    assert.ok(status.models.includes("auto"));
+    const msg = await (await fetch(base + "/v1/messages", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: "auto", max_tokens: 50, messages: [{ role: "user", content: "hi" }] }),
+    })).json();
+    assert.equal(msg.type, "message");
+    assert.match(msg.content[0].text, /aether-mock/);
+  } finally { server.close(); }
+  const big = [{ role: "tool", content: "x\n".repeat(5000) }];
+  assert.ok(compressToolResults(big)[0].content.length < 7000);
+});
