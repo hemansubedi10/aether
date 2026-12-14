@@ -188,7 +188,7 @@ function getHelpText() {
   const lines = [];
   lines.push("Aether - the free, unlimited, multi-provider LLM CLI");
   lines.push("");
-  lines.push("Usage: aether-ai [options] [prompt]");
+  lines.push("Usage: aether [options] [prompt]");
   lines.push("");
   lines.push("Options:");
   lines.push("  -h, --help        Show this help text and exit");
@@ -257,7 +257,7 @@ if (isMainModule()) {
     } else if (arg === "--no-stream") {
       noStream = true;
     } else if (arg === "--version" || arg === "-v") {
-      process.stdout.write("aether-ai " + VERSION + "\n");
+      process.stdout.write("aether " + VERSION + "\n");
       process.exit(0);
     } else if (arg === "--help" || arg === "-h") {
       process.stdout.write(getHelpText() + "\n");
