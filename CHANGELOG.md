@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.3.0 - 2026-12-14
+- MCP client: configure servers in `~/.aether/mcp.json` (Claude Code format); their tools join the agent loop as `mcp__<server>__<tool>`. Idle servers never keep the CLI alive. 7 tests passing.
+
 ## 1.1.0 - 2026-12-14
 - First run no longer hangs: cloud providers without a connected key are skipped instead of tried one by one (was minutes; now instant, with a clear quick-start message).
 - Added offline mock provider (`AETHER_MOCK=1`) to verify install, agent loop and tools with no model or key.
