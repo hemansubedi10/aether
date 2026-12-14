@@ -31,7 +31,10 @@ export class RouterEngine {
   constructor(providers?: FreeProvider[], health?: HealthTracker, keyManager?: KeyManager) {
     this.health = health ?? new HealthTracker();
     this.keyManager = keyManager ?? KeyManager.instance();
-    this.configs = (providers ?? PROVIDER_REGISTRY).map((p) => ({
+    const mock = process.env.AETHER_MOCK === "1"
+      ? [{ name: "aether-mock", type: "mock" as const, baseURL: "", models: ["aether-mock-1"], priority: 0, enabled: true, maxRetries: 0, timeoutMs: 5000 }]
+      : [];
+    this.configs = [...mock, ...(providers ?? PROVIDER_REGISTRY)].map((p) => ({
       name: p.name,
       type: p.type,
       baseURL: p.baseURL,
@@ -93,7 +96,17 @@ export class RouterEngine {
   }
 
   private sorted(): ProviderConfig[] {
-    return [...this.configs].filter((p) => p.enabled).sort((a, b) => a.priority - b.priority);
+    // Only try providers that can actually answer: local Ollama, the mock,
+    // or a cloud provider the user connected a key for. Trying 15 keyless
+    // cloud APIs made first run hang for minutes.
+    return [...this.configs]
+      .filter((p) => p.enabled)
+      .filter((p) => p.type === "ollama" || p.type === "mock" || Boolean(p.apiKey))
+      .sort((a, b) => a.priority - b.priority);
+  }
+
+  private setupHint(): string {
+    return "No model answered. Quick start: (1) install Ollama and run: ollama pull qwen2.5-coder:7b, or (2) connect a free key: /connect openrouter-free <key> (or set OPENROUTER_API_KEY / GROQ_API_KEY), or (3) test offline: AETHER_MOCK=1 aether \"hello\".";
   }
 
   async *chatStream(
@@ -142,7 +155,7 @@ export class RouterEngine {
     }
     yield {
       type: "error",
-      error: `All ${order.length} providers failed. Last: ${lastError || "unknown"}`,
+      error: `All ${order.length} providers failed. Last: ${lastError || "unknown"}. ${this.setupHint()}`,
     };
   }
 
@@ -174,40 +187,32 @@ export class RouterEngine {
         if (opts?.signal?.aborted) break;
       }
     }
-    throw new Error(`All ${order.length} providers failed. Last: ${lastError}. Attempts: ${JSON.stringify(attempts)}`);
+    throw new Error(`All ${order.length} providers failed. Last: ${lastError}. ${this.setupHint()}`);
   }
 
   async listFreeModels(): Promise<Record<string, string[]>> {
-    const out: Record<string, string[]> = {};
-    for (const cfg of this.sorted()) {
+    const entries = await Promise.all(this.sorted().map(async (cfg) => {
       try {
         const p = await this.getProvider(cfg);
-        out[cfg.name] = await p.listModels();
-      } catch { out[cfg.name] = cfg.models; }
-    }
-    return out;
+        const models = await p.listModels();
+        return [cfg.name, models.length ? models : cfg.models] as const;
+      } catch { return [cfg.name, cfg.models] as const; }
+    }));
+    return Object.fromEntries(entries);
   }
 
   async healthAll() {
-    const out: any[] = [];
-    for (const cfg of this.configs) {
-      if (!cfg.enabled) continue;
+    // Parallel, and only providers that can answer (local/mock/keyed).
+    // Sequential checks over 17 providers made /providers hang ~a minute.
+    return Promise.all(this.sorted().map(async (cfg) => {
       try {
         const provider = await this.getProvider(cfg);
         const status = await provider.health();
-        out.push({ provider: cfg.name, ...status });
+        return { provider: cfg.name, ...status };
       } catch {
-        out.push({
-          provider: cfg.name,
-          healthy: false,
-          failures: 0,
-          lastCheck: 0,
-          circuitOpen: false,
-          cooldownUntil: 0,
-        });
+        return { provider: cfg.name, healthy: false, failures: 0, lastCheck: 0, circuitOpen: false, cooldownUntil: 0 };
       }
-    }
-    return out;
+    }));
   }
 
   resetHealth() { this.health.resetAll(); }
