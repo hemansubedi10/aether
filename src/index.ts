@@ -196,6 +196,7 @@ function getHelpText() {
   lines.push("  --plan            Run in plan mode (step-by-step approval)");
   lines.push("  --yolo            Run in yolo mode (autonomous execution)");
   lines.push("  --no-stream       Disable streaming output in one-shot mode");
+  lines.push("  serve             Start gateway + dashboard (all models, one endpoint)");
   lines.push("");
   lines.push("Commands (prefix a prompt with /):");
   lines.push("  /help             Show all available commands");
@@ -261,7 +262,9 @@ if (isMainModule()) {
   }
   const prompt = promptArgs.join(" ").trim();
 
-  if (!prompt) {
+  if (prompt === "serve" || prompt === "dashboard") {
+    import("./server.js").then(({ startServer }) => startServer());
+  } else if (!prompt) {
     // Interactive TUI mode.
     const { tui } = createTUIContext();
     tui.start();
